@@ -116,7 +116,11 @@ platform :ios do
     # run allocates its build number from App Store Connect.
     upload_to_testflight(
       api_key: api_key,
-      skip_waiting_for_build_processing: false
+      skip_waiting_for_build_processing: false,
+      distribute_external: true,
+      groups: ["Family"],
+      notify_external_testers: false,
+      changelog: "Please test Home Assistant controls and voice calling, and report any issues."
     )
   end
 

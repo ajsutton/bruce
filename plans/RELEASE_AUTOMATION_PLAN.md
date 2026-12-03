@@ -67,8 +67,8 @@ binaries promoted as final.
   older RC or a different commit.
 - A successful upload means the iOS build reached App Store Connect. Apple may still be processing
   it before it appears in TestFlight.
-- Initial delivery to internal or external tester groups is configured separately in App Store
-  Connect. This pipeline will not silently distribute a build to external testers.
+- The beta lane assigns builds to the existing external Family group and submits beta review
+  with notifications disabled. App Store Connect may require manual activation after approval.
 - Final App Store release is automatic only after App Review approval. A workflow success means
   the submission was made; it does not mean Apple approved or released it immediately.
 
@@ -679,7 +679,7 @@ unchanged from the tested RC, the bump is merged, and Apple has released the app
 This plan does not add:
 
 - Mac App Store distribution;
-- automatic external TestFlight distribution;
+- automatically notifying external TestFlight testers;
 - monthly or scheduled RC tags;
 - Sparkle or another Mac auto-update framework;
 - CloudKit release gates; or
