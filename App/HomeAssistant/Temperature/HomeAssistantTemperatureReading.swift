@@ -168,10 +168,6 @@ struct HomeAssistantTemperatureReading: Equatable, Identifiable, Sendable {
   var adjustmentStep: Double { isSensorlessZone ? 5 : effectiveTargetValueStep }
 
   var effectiveTargetValueStep: Double {
-    // Celsius zones support half-degree adjustments even when Home Assistant reports whole degrees.
-    if kind == .zone, unit == "°C" {
-      return 0.5
-    }
     guard let targetValueStep, targetValueStep.isFinite, targetValueStep > 0 else {
       return unit == "°F" ? 1 : 0.5
     }
