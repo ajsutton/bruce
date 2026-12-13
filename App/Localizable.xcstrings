@@ -8485,6 +8485,57 @@
         }
       }
     },
+    "widget.agentCallGalleryDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Bruce to choose an agent and start a voice call."
+          }
+        },
+        "en-AU" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Bruce to choose an agent and start a voice call."
+          }
+        }
+      }
+    },
+    "widget.agentCallGalleryName" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Call an Agent"
+          }
+        },
+        "en-AU" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Call an Agent"
+          }
+        }
+      }
+    },
+    "widget.agentCallTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Call an Agent"
+          }
+        },
+        "en-AU" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yarn with an Agent"
+          }
+        }
+      }
+    },
     "widget.galleryDescription" : {
       "extractionState" : "stale",
       "localizations" : {

@@ -109,6 +109,12 @@ struct ContentView: View {
           }
           showsConnectionManagement = true
         }
+        .onChange(of: sceneDelegate.voiceRequestID, initial: true) { _, requestID in
+          guard requestID > 0 else { return }
+          showsConnectionManagement = false
+          showsDemo = false
+          selectedPanel = .voice
+        }
       #endif
   }
 

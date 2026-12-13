@@ -1,7 +1,6 @@
 import SwiftUI
 import WidgetKit
 
-@main
 struct EnergyWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(

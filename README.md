@@ -70,6 +70,10 @@ It shares the phone's active call and in-memory agent roster. Initial sign-in an
 permission must be completed in the iPhone Voice tab. No AI response text or home-control
 panels are displayed in CarPlay.
 
+On a touchscreen CarPlay display, add **Call an Agent** under **Settings → General → CarPlay →
+your vehicle → Widgets** on iPhone. Tap the widget to open the agent list, then choose who to
+call. During a call, the widget returns you to the call controls.
+
 The developer account has been approved for **CarPlay Voice Based Conversation**
 (`com.apple.developer.carplay-voice-based-conversation`). Enable it separately on the
 `net.symphonious.bruce` and `net.symphonious.bruce.debug` App IDs in

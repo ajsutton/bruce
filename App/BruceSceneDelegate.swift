@@ -4,6 +4,7 @@
   @MainActor
   final class BruceSceneDelegate: NSObject, UIWindowSceneDelegate, ObservableObject {
     @Published private(set) var manageConnectionRequestID = 0
+    @Published private(set) var voiceRequestID = 0
 
     func scene(
       _ scene: UIScene,
@@ -11,6 +12,16 @@
       options connectionOptions: UIScene.ConnectionOptions
     ) {
       handle(connectionOptions.shortcutItem)
+      handleURLs(connectionOptions.urlContexts.map(\.url))
+    }
+
+    func scene(_ scene: UIScene, openURLContexts urlContexts: Set<UIOpenURLContext>) {
+      handleURLs(urlContexts.map(\.url))
+    }
+
+    func handleURLs(_ urls: [URL]) {
+      guard let voiceURL = AgentCallWidgetRoute.url(), urls.contains(voiceURL) else { return }
+      voiceRequestID += 1
     }
 
     func windowScene(

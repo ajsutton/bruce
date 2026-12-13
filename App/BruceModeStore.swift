@@ -32,6 +32,7 @@ final class BruceModeStore: BruceModeStoring {
     sharedDefaults?.set(mode.isFullBruce, forKey: BruceMode.storageKey)
     #if os(iOS)
       WidgetCenter.shared.reloadTimelines(ofKind: EnergyWidgetKind.value)
+      WidgetCenter.shared.reloadTimelines(ofKind: AgentCallWidgetRoute.kind)
     #endif
   }
 

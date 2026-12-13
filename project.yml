@@ -92,6 +92,12 @@ targets:
           - EnergyWidget-Debug.entitlements
           - EnergyWidget-macOS.entitlements
           - EnergyWidget-macOS-Debug.entitlements
+      - path: App/BruceCopy.swift
+        group: App
+      - path: App/BruceMode.swift
+        group: App
+      - path: App/WidgetSupport/AgentCallWidgetRoute.swift
+        group: App/WidgetSupport
       - path: App/WidgetSupport/BruceSharedContainer.swift
         group: App/WidgetSupport
       - path: App/WidgetSupport/BruceSharedCredentialLock.swift
