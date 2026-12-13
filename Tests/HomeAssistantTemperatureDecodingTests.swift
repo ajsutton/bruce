@@ -121,6 +121,24 @@ final class HomeAssistantTemperatureDecodingTests: XCTestCase {
     XCTAssertEqual(temperatures.first?.targetValueStep, 1)
   }
 
+  func testCelsiusZoneUsesHalfDegreeTargetsWhenHomeAssistantReportsWholeDegreeSteps() throws {
+    let data = temperatureData(
+      state: "cool",
+      attributes: #""current_temperature": 27.5, "temperature": 22.5, "target_temp_step": 1"#
+    )
+    let temperatures = try HomeAssistantAPIClient.temperatures(
+      from: data,
+      unit: "°C",
+      climateMetadata: ["climate.upstairs_air_conditioner": .init(icon: nil, kind: .zone)]
+    )
+    let reading = try XCTUnwrap(temperatures.first)
+    let summary = HomeAssistantTemperatureSummary(readings: temperatures)
+
+    XCTAssertEqual(reading.adjustmentStep, 0.5)
+    XCTAssertEqual(reading.adjustmentValue, 22.5)
+    XCTAssertEqual(summary.targetValueFractionLength, 1)
+  }
+
   func testTargetDisplayPrecisionFollowsAdvertisedStep() throws {
     let temperatures = try decodeTemperature(
       state: "cool",
