@@ -162,6 +162,20 @@ extension HomeAssistantConnectionSupervisorTests {
       await fulfillment(of: [probe.received(at: 2)], timeout: 5)
       unavailable = try probe.value(at: 2)
     }
+    // The supervisor can report reauthentication while credential removal is still in progress.
+    let credentialsCleared = expectation(description: "Rejected credentials are cleared")
+    let credentialUpdates = await fixture.credentialEvents.updates()
+    let observeClearing = Task {
+      for await snapshot in credentialUpdates where snapshot.availability == .rejected {
+        if await fixture.session.currentCredentials() == nil {
+          credentialsCleared.fulfill()
+          return
+        }
+      }
+    }
+    defer { observeClearing.cancel() }
+    await fulfillment(of: [credentialsCleared], timeout: 5)
+
     let state = await supervisor.state
     let credentials = await fixture.session.currentCredentials()
     await probe.cancel()
