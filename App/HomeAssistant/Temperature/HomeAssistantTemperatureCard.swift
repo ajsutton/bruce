@@ -14,7 +14,7 @@ struct HomeAssistantTemperatureCard: View {
   let showsAdjustmentControl: Bool
   let adjustmentFractionLength: Int
   let setPower: (Bool) -> Void
-  let setAdjustmentValue: @Sendable (Double) -> Void
+  let adjust: ZoneAdjustmentControl.Action
 
   init(
     reading: HomeAssistantTemperatureReading,
@@ -27,7 +27,7 @@ struct HomeAssistantTemperatureCard: View {
     showsAdjustmentControl: Bool = false,
     adjustmentFractionLength: Int = 1,
     setPower: @escaping (Bool) -> Void = { _ in },
-    setAdjustmentValue: @escaping @Sendable (Double) -> Void = { _ in }
+    adjust: @escaping ZoneAdjustmentControl.Action = { _ in }
   ) {
     self.reading = reading
     self.mode = mode
@@ -39,7 +39,7 @@ struct HomeAssistantTemperatureCard: View {
     self.showsAdjustmentControl = showsAdjustmentControl
     self.adjustmentFractionLength = adjustmentFractionLength
     self.setPower = setPower
-    self.setAdjustmentValue = setAdjustmentValue
+    self.adjust = adjust
   }
 
   private var style: TemperatureCardStyle {
@@ -319,7 +319,7 @@ extension HomeAssistantTemperatureCard {
           isEnabled: isControlEnabled,
           isLastKnown: isLastKnown,
           fractionLength: adjustmentFractionLength,
-          setAdjustmentValue: setAdjustmentValue
+          adjust: adjust
         )
         .padding(
           adjustmentControlInsets(

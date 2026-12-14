@@ -121,6 +121,37 @@ final class OptimisticClimateControlStoreTests: XCTestCase {
     await load.value
   }
 
+  func testDirectionUsesTheLatestReportedTargetStep() async {
+    let loader = ControlledTemperatureLoader(requestCount: 1)
+    let controller = BlockingClimateController()
+    let fixture = await loadedStore(
+      loader: loader,
+      controller: controller,
+      reading: controllableReading(kind: .zone, targetValueStep: 0.5)
+    )
+    let store = fixture.store
+    let wholeDegreeReading = controllableReading(kind: .zone, targetValueStep: 1)
+    let stepChanged = expectation(description: "Whole-degree target step published")
+    let subscription = store.$readings.dropFirst().sink { readings in
+      if readings.first?.targetValueStep == 1 {
+        stepChanged.fulfill()
+      }
+    }
+    loader.yieldRequest(0, update: .live([wholeDegreeReading]))
+    await fulfillment(of: [stepChanged], timeout: 1)
+    subscription.cancel()
+
+    store.adjust(.increase, entityID: fixture.reading.id)
+    await fulfillment(of: [controller.started], timeout: 1)
+    let commands = await controller.commands
+    XCTAssertEqual(commands, [.targetValue(entityID: fixture.reading.id, value: 24)])
+
+    controller.succeed()
+    await confirm(wholeDegreeReading.replacingTargetValue(24), in: store, loader: loader)
+    loader.finishRequest(0)
+    await fixture.load.value
+  }
+
   func testPowerCommandIsIgnoredWhileTargetCommandIsPending() async {
     let loader = ControlledTemperatureLoader(requestCount: 1)
     let controller = BlockingClimateController()
@@ -288,7 +319,8 @@ extension OptimisticClimateControlStoreTests {
   private func controllableReading(
     kind: HomeAssistantTemperatureReading.Kind = .airConditioner,
     minimumTargetValue: Double? = nil,
-    maximumTargetValue: Double? = nil
+    maximumTargetValue: Double? = nil,
+    targetValueStep: Double? = nil
   ) -> HomeAssistantTemperatureReading {
     HomeAssistantTemperatureReading(
       id: "climate.air_conditioner",
@@ -301,7 +333,8 @@ extension OptimisticClimateControlStoreTests {
       operatingMode: .cooling,
       availableModes: [.automatic, .cooling],
       minimumTargetValue: minimumTargetValue,
-      maximumTargetValue: maximumTargetValue
+      maximumTargetValue: maximumTargetValue,
+      targetValueStep: targetValueStep
     )
   }
 }

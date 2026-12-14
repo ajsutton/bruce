@@ -32,6 +32,11 @@ struct HomeAssistantTemperatureReading: Equatable, Identifiable, Sendable {
     case unavailable
   }
 
+  enum AdjustmentDirection: Sendable {
+    case increase
+    case decrease
+  }
+
   let id: String
   let name: String
   let value: Double?
@@ -167,6 +172,31 @@ struct HomeAssistantTemperatureReading: Equatable, Identifiable, Sendable {
   var adjustmentUnit: String? { isSensorlessZone ? "%" : unit }
   var adjustmentStep: Double { isSensorlessZone ? 5 : effectiveTargetValueStep }
 
+  func adjustedValue(in direction: AdjustmentDirection) -> Double? {
+    guard let value = adjustmentValue else { return nil }
+    let step = adjustmentStep
+    if isSensorlessZone {
+      let nextValue = direction == .increase ? value + step : value - step
+      return opening?.canSetValue(nextValue) == true ? nextValue : nil
+    }
+
+    let origin = minimumTargetValue ?? 0
+    let index = (value - origin) / step
+    let nearestIndex = index.rounded()
+    // A decimal step can leave an on-grid temperature just above or below its index.
+    let alignedIndex = abs(index - nearestIndex) < 0.000_001 ? nearestIndex : index
+    let nextIndex =
+      direction == .increase ? alignedIndex.rounded(.down) + 1 : alignedIndex.rounded(.up) - 1
+    let nextValue = origin.addingProduct(nextIndex, step)
+    guard nextValue.isFinite else { return nil }
+    let adjustedValue =
+      direction == .increase ? min(nextValue, maximumTargetValue ?? nextValue) : nextValue
+    guard direction == .increase ? adjustedValue > value : adjustedValue < value,
+      canSetTargetValue(adjustedValue)
+    else { return nil }
+    return adjustedValue
+  }
+
   var effectiveTargetValueStep: Double {
     guard let targetValueStep, targetValueStep.isFinite, targetValueStep > 0 else {
       return unit == "°F" ? 1 : 0.5
@@ -181,10 +211,15 @@ struct HomeAssistantTemperatureReading: Equatable, Identifiable, Sendable {
   }
 
   var targetValueFractionLength: Int {
+    max(
+      Self.fractionLength(of: effectiveTargetValueStep), Self.fractionLength(of: targetValue ?? 0))
+  }
+
+  private static func fractionLength(of value: Double) -> Int {
     for fractionLength in 0...6 {
       let scale = pow(10, Double(fractionLength))
-      let scaledStep = effectiveTargetValueStep * scale
-      if abs(scaledStep - scaledStep.rounded()) < 0.000_001 {
+      let scaledValue = value * scale
+      if abs(scaledValue - scaledValue.rounded()) < 0.000_001 {
         return fractionLength
       }
     }

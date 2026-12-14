@@ -98,6 +98,20 @@ final class HomeAssistantTemperatureSummaryTests: XCTestCase {
     XCTAssertEqual(summary.targetValueFractionLength, 1)
   }
 
+  func testFractionalTargetsRemainVisibleWithWholeDegreeSteps() {
+    for kind in [HomeAssistantTemperatureReading.Kind.airConditioner, .zone] {
+      let summary = HomeAssistantTemperatureSummary(
+        readings: [
+          reading(
+            id: "climate.target", value: 24, targetValue: 24.5, targetValueStep: 1, kind: kind
+          )
+        ]
+      )
+
+      XCTAssertEqual(summary.targetValueFractionLength, 1)
+    }
+  }
+
   private func reading(
     id: String,
     value: Double,

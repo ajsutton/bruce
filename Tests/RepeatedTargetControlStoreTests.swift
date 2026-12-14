@@ -10,9 +10,9 @@ final class RepeatedTargetControlStoreTests: XCTestCase {
     let store = fixture.store
     let reading = fixture.reading
 
-    store.setTargetValue(23.5, for: reading)
-    store.setTargetValue(24, for: reading)
-    store.setTargetValue(24.5, for: reading)
+    store.adjust(.increase, entityID: reading.id)
+    store.adjust(.increase, entityID: reading.id)
+    store.adjust(.increase, entityID: reading.id)
     await fulfillment(of: [fixture.controller.started(at: 0)], timeout: 1)
 
     XCTAssertEqual(store.readings.first?.targetValue, 24.5)

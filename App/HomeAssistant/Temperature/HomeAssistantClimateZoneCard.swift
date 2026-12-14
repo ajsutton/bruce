@@ -24,13 +24,9 @@ struct HomeAssistantClimateZoneCard: View, Equatable {
         && store.supportsControl,
       adjustmentFractionLength: reading.isSensorlessZone ? 0 : targetValueFractionLength,
       setPower: setPower,
-      setAdjustmentValue: { value in
+      adjust: { [entityID = reading.id] direction in
         MainActor.assumeIsolated {
-          if reading.isSensorlessZone {
-            store.setOpening(value, for: reading)
-          } else {
-            store.setTargetValue(value, for: reading)
-          }
+          store.adjust(direction, entityID: entityID)
         }
       }
     )

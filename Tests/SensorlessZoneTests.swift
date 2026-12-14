@@ -100,6 +100,18 @@ final class SensorlessZoneTests: XCTestCase {
     XCTAssertEqual(kitchen.adjustmentUnit, "%")
   }
 
+  func testVentAdjustmentsStepFromTheReportedOpening() throws {
+    let kitchen = try XCTUnwrap(
+      HomeAssistantAPIClient.temperatures(
+        from: kitchenStates, unit: "°C", climateMetadata: kitchenMetadata
+      ).first)
+    let opening = try XCTUnwrap(kitchen.opening)
+    let adjustedKitchen = kitchen.replacingOpening(opening.replacingValue(42))
+
+    XCTAssertEqual(adjustedKitchen.adjustedValue(in: .increase), 47)
+    XCTAssertEqual(adjustedKitchen.adjustedValue(in: .decrease), 37)
+  }
+
   func testOpeningRejectsInvalidPercentages() {
     let opening = HomeAssistantZoneOpening(
       entityID: "cover.kitchen", value: 50,

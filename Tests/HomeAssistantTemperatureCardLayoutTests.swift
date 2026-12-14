@@ -52,7 +52,7 @@
         isEnabled: true,
         isLastKnown: false,
         fractionLength: 1,
-        setAdjustmentValue: { _ in }
+        adjust: { _ in }
       )
 
       let host = UIHostingController(rootView: control)

@@ -1,6 +1,20 @@
 import Foundation
 
 extension HomeAssistantTemperatureStore {
+  func adjust(
+    _ direction: HomeAssistantTemperatureReading.AdjustmentDirection,
+    entityID: String
+  ) {
+    guard let reading = readings.first(where: { $0.id == entityID }),
+      let value = reading.adjustedValue(in: direction)
+    else { return }
+    if reading.isSensorlessZone {
+      setOpening(value, for: reading)
+    } else {
+      setTargetValue(value, for: reading)
+    }
+  }
+
   func setTargetValue(_ value: Double, for reading: HomeAssistantTemperatureReading) {
     guard let controller,
       let current = serverReadings.first(where: { $0.id == reading.id }),
