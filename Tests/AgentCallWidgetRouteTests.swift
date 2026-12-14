@@ -26,5 +26,50 @@
       delegate.handleURLs([voiceURL.appending(path: "unknown")])
       XCTAssertEqual(delegate.voiceRequestID, 0)
     }
+
+    func testAnEmbeddedWidgetLinkSelectsTheExactAgent() throws {
+      let agent = AgentCallWidgetRoster.Agent(id: "house/Jack & Jill", name: "House")
+      let roster = AgentCallWidgetRoster(agents: [agent])
+      let plugIns = try XCTUnwrap(Bundle.main.builtInPlugInsURL)
+      let widget = try XCTUnwrap(
+        Bundle(url: plugIns.appending(path: "BruceEnergyWidget.appex")))
+      let link = try XCTUnwrap(
+        AgentCallWidgetRoute.callURL(
+          agentID: agent.id, ticket: roster.ticket, bundleIdentifier: widget.bundleIdentifier))
+
+      XCTAssertEqual(
+        AgentCallWidgetRoute.destination(in: [link], roster: roster), .call(agentID: agent.id))
+    }
+
+    func testLinksWithUnknownTicketsOrAgentsCannotStartACall() throws {
+      let roster = AgentCallWidgetRoster(agents: [.init(id: "family", name: "Family")])
+      let unknownTicket = try XCTUnwrap(
+        AgentCallWidgetRoute.callURL(agentID: "family", ticket: UUID()))
+      let unknownAgent = try XCTUnwrap(
+        AgentCallWidgetRoute.callURL(agentID: "house", ticket: roster.ticket))
+
+      XCTAssertEqual(
+        AgentCallWidgetRoute.destination(in: [unknownAgent], roster: roster), .voice)
+      XCTAssertEqual(
+        AgentCallWidgetRoute.destination(in: [unknownTicket], roster: roster), .voice)
+    }
+
+    func testClearingTheWidgetRosterRevokesPreviouslyIssuedLinks() throws {
+      let suite = UUID().uuidString
+      let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+      defer { defaults.removePersistentDomain(forName: suite) }
+      let agents = [AgentCallWidgetRoster.Agent(id: "family", name: "Family")]
+      XCTAssertTrue(AgentCallWidgetRoster.publish(agents, to: defaults))
+      let roster = try XCTUnwrap(AgentCallWidgetRoster.load(from: defaults))
+      let link = try XCTUnwrap(
+        AgentCallWidgetRoute.callURL(agentID: "family", ticket: roster.ticket))
+
+      XCTAssertTrue(AgentCallWidgetRoster.publish([], to: defaults))
+      XCTAssertNil(AgentCallWidgetRoster.load(from: defaults))
+      XCTAssertTrue(AgentCallWidgetRoster.publish(agents, to: defaults))
+      XCTAssertEqual(
+        AgentCallWidgetRoute.destination(
+          in: [link], roster: AgentCallWidgetRoster.load(from: defaults)), .voice)
+    }
   }
 #endif

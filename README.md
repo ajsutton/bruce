@@ -71,8 +71,9 @@ permission must be completed in the iPhone Voice tab. No AI response text or hom
 panels are displayed in CarPlay.
 
 On a touchscreen CarPlay display, add **Call an Agent** under **Settings → General → CarPlay →
-your vehicle → Widgets** on iPhone. Tap the widget to open the agent list, then choose who to
-call. During a call, the widget returns you to the call controls.
+your vehicle → Widgets** on iPhone. The widget shows agents after Bruce has loaded your list.
+Tap an agent to call them directly, or tap **All Agents** if the full list doesn't fit. During
+a call, tapping the widget returns you to the call controls.
 
 The developer account has been approved for **CarPlay Voice Based Conversation**
 (`com.apple.developer.carplay-voice-based-conversation`). Enable it separately on the

@@ -98,6 +98,8 @@ targets:
         group: App
       - path: App/WidgetSupport/AgentCallWidgetRoute.swift
         group: App/WidgetSupport
+      - path: App/WidgetSupport/AgentCallWidgetRoster.swift
+        group: App/WidgetSupport
       - path: App/WidgetSupport/BruceSharedContainer.swift
         group: App/WidgetSupport
       - path: App/WidgetSupport/BruceSharedCredentialLock.swift

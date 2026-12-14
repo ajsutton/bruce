@@ -8485,19 +8485,70 @@
         }
       }
     },
+    "widget.agentCallAction" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Call %@"
+          }
+        },
+        "en-AU" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yarn with %@"
+          }
+        }
+      }
+    },
+    "widget.agentCallAllAgents" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Agents"
+          }
+        },
+        "en-AU" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Whole Crew"
+          }
+        }
+      }
+    },
+    "widget.agentCallEmpty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Bruce to load agents."
+          }
+        },
+        "en-AU" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Bruce to find your crew."
+          }
+        }
+      }
+    },
     "widget.agentCallGalleryDescription" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Bruce to choose an agent and start a voice call."
+            "value" : "Tap an agent to start a voice call."
           }
         },
         "en-AU" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Bruce to choose an agent and start a voice call."
+            "value" : "Tap an agent to start a yarn."
           }
         }
       }

@@ -20,8 +20,14 @@
     }
 
     func handleURLs(_ urls: [URL]) {
-      guard let voiceURL = AgentCallWidgetRoute.url(), urls.contains(voiceURL) else { return }
+      guard !urls.isEmpty,
+        let destination = AgentCallWidgetRoute.destination(
+          in: urls, roster: AgentCallWidgetRoster.load())
+      else { return }
       voiceRequestID += 1
+      if case .call(let agentID) = destination {
+        BruceVoiceRuntime.shared.store.callAgent(id: agentID)
+      }
     }
 
     func windowScene(

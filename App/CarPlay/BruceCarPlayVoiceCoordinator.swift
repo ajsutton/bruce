@@ -124,6 +124,14 @@
       render()
     }
 
+    func callAgentFromWidget(id: String) {
+      guard isConnected, !store.hasCall else { return }
+      selectedAgentID = id
+      needsMicrophoneSetup = !hasMicrophonePermission()
+      if !needsMicrophoneSetup { store.callAgent(id: id) }
+      render()
+    }
+
     private func startConversation() {
       guard store.phase == .choosing, let agent = state.agent else {
         if store.phase == .idle { store.prepare() }

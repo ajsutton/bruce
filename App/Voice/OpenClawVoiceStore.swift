@@ -28,6 +28,7 @@ final class OpenClawVoiceStore: ObservableObject {
   private let systemCall: any OpenClawSystemCalling
   private let waitForConnectionTimeout: @MainActor (Duration) async throws -> Void
   private let makeAudio: () -> any OpenClawAudioCalling
+  private let publishAgentRoster: ([OpenClawAgent]) -> Void
   private var launchedBrowserID: UUID?
   private var pickerPresenters: Set<UUID> = []
   private var audio: (any OpenClawAudioCalling)?
@@ -38,6 +39,7 @@ final class OpenClawVoiceStore: ObservableObject {
   private var generation = UUID()
   private var returnsToPicker = false
   private var hasLoadedAgents = false
+  private var pendingAgentID: String?
   private let logger = Logger(subsystem: "net.symphonious.bruce", category: "Voice")
 
   init(
@@ -46,12 +48,14 @@ final class OpenClawVoiceStore: ObservableObject {
     makeAudio: @escaping () -> any OpenClawAudioCalling = { OpenClawAudioCall() },
     waitForConnectionTimeout: @escaping @MainActor (Duration) async throws -> Void = {
       try await Task.sleep(for: $0)
-    }
+    },
+    publishAgentRoster: @escaping ([OpenClawAgent]) -> Void = { _ in }
   ) {
     self.systemCall = systemCall
     self.client = client
     self.makeAudio = makeAudio
     self.waitForConnectionTimeout = waitForConnectionTimeout
+    self.publishAgentRoster = publishAgentRoster
     systemCall.onEnd = { [weak self] in self?.end() }
     systemCall.onMute = { [weak self] muted in self?.applyMuted(muted) }
     systemCall.onFailure = { [weak self] in self?.fail(OpenClawVoiceError.disconnected) }
@@ -77,49 +81,6 @@ final class OpenClawVoiceStore: ObservableObject {
     guard pickerPresenters.remove(id) != nil else { return false }
     if pickerPresenters.isEmpty { returnsToPicker = false }
     return pickerPresenters.isEmpty
-  }
-
-  func prepare() {
-    guard !isLoggingOut else { return }
-    if phase == .ending {
-      if problem == nil { returnsToPicker = true }
-      return
-    }
-    guard phase == .idle || phase == .failed else { return }
-    problem = nil
-    agent = nil
-    if hasLoadedAgents {
-      phase = .choosing
-      return
-    }
-    agents = []
-    phase = .loading
-    let generation = generation
-    task = Task { [weak self, client] in
-      do {
-        let agents = try await client.agents { [weak self] url, website in
-          guard let self, self.generation == generation else { throw CancellationError() }
-          try await self.signIn(url: url, website: website)
-        }
-        try Task.checkCancellation()
-        guard let self, self.generation == generation else { return }
-        self.browser = nil
-        self.agents = agents
-        self.hasLoadedAgents = true
-        self.phase = .choosing
-        self.task = nil
-      } catch {
-        guard !Task.isCancelled, self?.generation == generation else { return }
-        self?.fail(error)
-      }
-    }
-  }
-
-  func refreshAgents() {
-    guard phase == .choosing else { return }
-    hasLoadedAgents = false
-    phase = .idle
-    prepare()
   }
 
   func start(_ agent: OpenClawAgent) {
@@ -239,7 +200,11 @@ final class OpenClawVoiceStore: ObservableObject {
 
   private func stop(problem: Problem?, returnToPicker: Bool = false) {
     guard phase != .ending else { return }
-    if problem != nil { hasLoadedAgents = false }
+    if problem != nil {
+      hasLoadedAgents = false
+      publishAgentRoster([])
+    }
+    pendingAgentID = nil
     returnsToPicker = returnToPicker
     generation = UUID()
     phase = .ending
@@ -261,12 +226,85 @@ final class OpenClawVoiceStore: ObservableObject {
         self?.logger.error("Voice close failed: \(String(describing: error), privacy: .private)")
       }
       guard let self else { return }
-      self.phase = problem == nil ? .idle : .failed
       self.task = nil
+      self.phase = problem == nil ? .idle : .failed
+      if self.pendingAgentID != nil {
+        self.prepare()
+        return
+      }
       #if os(iOS)
         if self.returnsToPicker, !self.pickerPresenters.isEmpty { self.prepare() }
       #endif
     }
+  }
+}
+
+@MainActor
+extension OpenClawVoiceStore {
+  func prepare() {
+    guard !isLoggingOut else { return }
+    if phase == .ending {
+      if problem == nil { returnsToPicker = true }
+      return
+    }
+    guard phase == .idle || phase == .failed else { return }
+    problem = nil
+    agent = nil
+    if hasLoadedAgents {
+      chooseAgent()
+      return
+    }
+    agents = []
+    phase = .loading
+    let generation = generation
+    task = Task { [weak self, client] in
+      do {
+        let agents = try await client.agents { [weak self] url, website in
+          guard let self, self.generation == generation else { throw CancellationError() }
+          try await self.signIn(url: url, website: website)
+        }
+        try Task.checkCancellation()
+        guard let self, self.generation == generation else { return }
+        self.browser = nil
+        self.agents = agents
+        self.hasLoadedAgents = true
+        self.publishAgentRoster(agents)
+        self.task = nil
+        self.chooseAgent()
+      } catch {
+        guard !Task.isCancelled, self?.generation == generation else { return }
+        self?.fail(error)
+      }
+    }
+  }
+
+  func refreshAgents() {
+    guard phase == .choosing else { return }
+    hasLoadedAgents = false
+    phase = .idle
+    prepare()
+  }
+
+  func callAgent(id: String) {
+    guard !isLoggingOut, pendingAgentID == nil else { return }
+    switch phase {
+    case .choosing:
+      if let agent = agents.first(where: { $0.id == id }) { start(agent) }
+    case .idle, .failed, .loading:
+      pendingAgentID = id
+      prepare()
+    case .signingIn where agent == nil, .ending:
+      pendingAgentID = id
+    case .signingIn, .connecting, .connected:
+      break
+    }
+  }
+
+  private func chooseAgent() {
+    let id = pendingAgentID
+    pendingAgentID = nil
+    phase = .choosing
+    if let id, let agent = agents.first(where: { $0.id == id }) { start(agent) }
   }
 }
 
@@ -286,7 +324,9 @@ extension OpenClawVoiceStore {
       logoutTask = nil
     }
     hasLoadedAgents = false
+    pendingAgentID = nil
     agents = []
+    publishAgentRoster([])
     agent = nil
     end(returnToPicker: false)
     // Finish cancelled sign-in work before deleting credentials so a late result cannot

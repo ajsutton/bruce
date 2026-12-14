@@ -5,6 +5,19 @@
   @MainActor
   final class BruceCarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate {
     private var coordinator: BruceCarPlayVoiceCoordinator?
+    private var widgetAgentID: String?
+
+    func scene(
+      _ scene: UIScene,
+      willConnectTo session: UISceneSession,
+      options connectionOptions: UIScene.ConnectionOptions
+    ) {
+      handleURLs(connectionOptions.urlContexts.map(\.url))
+    }
+
+    func scene(_ scene: UIScene, openURLContexts urlContexts: Set<UIOpenURLContext>) {
+      handleURLs(urlContexts.map(\.url))
+    }
 
     func templateApplicationScene(
       _ templateApplicationScene: CPTemplateApplicationScene,
@@ -18,6 +31,10 @@
       self.coordinator = coordinator
       let state = templateApplicationScene.activationState
       coordinator.connect(isVisible: state == .foregroundActive || state == .foregroundInactive)
+      if let widgetAgentID {
+        self.widgetAgentID = nil
+        coordinator.callAgentFromWidget(id: widgetAgentID)
+      }
     }
 
     func templateApplicationScene(
@@ -30,5 +47,17 @@
 
     func sceneDidBecomeActive(_ scene: UIScene) { coordinator?.setVisible(true) }
     func sceneDidEnterBackground(_ scene: UIScene) { coordinator?.setVisible(false) }
+
+    private func handleURLs(_ urls: [URL]) {
+      guard !urls.isEmpty,
+        case .call(let agentID) = AgentCallWidgetRoute.destination(
+          in: urls, roster: AgentCallWidgetRoster.load())
+      else { return }
+      if let coordinator {
+        coordinator.callAgentFromWidget(id: agentID)
+      } else {
+        widgetAgentID = agentID
+      }
+    }
   }
 #endif
