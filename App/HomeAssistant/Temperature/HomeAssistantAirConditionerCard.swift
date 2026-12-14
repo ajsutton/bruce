@@ -60,7 +60,7 @@ struct HomeAssistantAirConditionerCard: View {
   }
 
   private var style: AirConditionerCardStyle {
-    AirConditionerCardStyle(mode: mode, colorScheme: colorScheme)
+    AirConditionerCardStyle(reading: reading, mode: mode, colorScheme: colorScheme)
   }
 
   private var copy: TemperatureCopy {
@@ -102,7 +102,7 @@ struct HomeAssistantAirConditionerCard: View {
         presets: climatePresets,
         selectedPresetID: selectedClimatePresetID,
         isEnabled: canApplyClimatePreset,
-        mode: mode,
+        style: style,
         apply: applyClimatePreset
       )
     }
@@ -225,6 +225,7 @@ struct HomeAssistantAirConditionerCard: View {
           if isControlling {
             ProgressView()
               .controlSize(isCondensed ? .small : .regular)
+              .tint(modePresentation.iconForeground)
           } else {
             Image(systemName: modePresentation.symbol)
               .font(.system(size: isCondensed ? 20 : 28, weight: .semibold))
@@ -249,7 +250,6 @@ struct HomeAssistantAirConditionerCard: View {
         .accessibilityHidden(true)
     }
   }
-
 }
 
 extension HomeAssistantAirConditionerCard {
@@ -263,6 +263,7 @@ extension HomeAssistantAirConditionerCard {
           modeText(isCondensed: isCondensed)
           Image(systemName: "chevron.down")
             .font(.caption.weight(.semibold))
+            .foregroundStyle(modePresentation.foreground)
         }
         .frame(minWidth: 44, minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
@@ -382,8 +383,7 @@ extension HomeAssistantAirConditionerCard {
   }
 
   fileprivate var cardDivider: some View {
-    Divider()
-      .overlay(mode.isFullBruce ? Color.white.opacity(0.22) : .clear)
+    Divider().overlay(style.dividerColor)
   }
 
   fileprivate func dismissModePickerWhenDisabled(from _: Bool, to isEnabled: Bool) {

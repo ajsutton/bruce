@@ -1,22 +1,20 @@
 import SwiftUI
 
 struct ClimatePresetRow: View {
-  @Environment(\.colorScheme) private var colorScheme
-
   let presets: [HomeAssistantClimatePreset]
   let selectedPresetID: HomeAssistantClimatePreset.Identifier?
   let isEnabled: Bool
-  let mode: BruceMode
+  let style: AirConditionerCardStyle
   let apply: (HomeAssistantClimatePreset) -> Void
 
   private var copy: TemperatureCopy {
-    TemperatureCopy(mode: mode)
+    TemperatureCopy(mode: style.mode)
   }
 
   var body: some View {
     if !presets.isEmpty {
       Divider()
-        .overlay(mode.isFullBruce ? Color.white.opacity(0.22) : .clear)
+        .overlay(style.dividerColor)
         .padding(.top, 16)
         .padding(.bottom, 12)
 
@@ -27,8 +25,8 @@ struct ClimatePresetRow: View {
               name: name(for: preset),
               isSelected: selectedPresetID == preset.id,
               isEnabled: isEnabled,
-              tint: presetTint,
-              selectedForegroundColor: selectedPresetForegroundColor,
+              tint: style.presetTint,
+              selectedForegroundColor: style.selectedPresetForeground,
               accessibilityLabel: accessibilityLabel(for: preset)
             ) {
               apply(preset)
@@ -41,27 +39,6 @@ struct ClimatePresetRow: View {
       .accessibilityIdentifier(BruceAccessibilityIdentifier.climatePresetRow)
       .modifier(BrucePanelSwipeExclusionModifier())
     }
-  }
-
-  private var presetTint: Color {
-    if mode.isFullBruce {
-      return mode.accentColor
-    }
-
-    return colorScheme == .dark
-      ? Color(red: 0.48, green: 0.86, blue: 0.77)
-      : mode.foregroundColor
-  }
-
-  private var selectedPresetForegroundColor: Color {
-    if mode.isFullBruce {
-      return mode.backgroundColor
-    }
-    if colorScheme == .dark {
-      return mode.foregroundColor
-    }
-
-    return .white
   }
 
   private func name(for preset: HomeAssistantClimatePreset) -> String {

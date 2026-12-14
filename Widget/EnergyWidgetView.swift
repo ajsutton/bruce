@@ -2,6 +2,7 @@ import SwiftUI
 import WidgetKit
 
 struct EnergyWidgetView: View {
+  @Environment(\.showsWidgetContainerBackground) private var showsBackground
   @Environment(\.widgetFamily) private var family
   let entry: EnergyWidgetEntry
 
@@ -9,9 +10,12 @@ struct EnergyWidgetView: View {
     EnergyWidgetCopy(isFullBruce: entry.isFullBruce)
   }
 
-  var palette: EnergyWidgetPalette {
+  private var palette: EnergyWidgetPalette {
     EnergyWidgetPalette(isFullBruce: entry.isFullBruce)
   }
+
+  private var primaryForeground: Color { showsBackground ? palette.primary : .primary }
+  var secondaryForeground: Color { showsBackground ? palette.secondary : .secondary }
 
   @ViewBuilder
   var body: some View {
@@ -81,7 +85,7 @@ struct EnergyWidgetView: View {
               Text(metrics[0].title)
             }
             .font(.caption)
-            .foregroundStyle(palette.secondary)
+            .foregroundStyle(secondaryForeground)
             Text(metrics[0].value)
               .font(.title2.weight(.semibold))
           }
@@ -101,7 +105,7 @@ struct EnergyWidgetView: View {
         unavailableContent
       }
     }
-    .foregroundStyle(palette.primary)
+    .foregroundStyle(primaryForeground)
   }
 
   private var mediumContent: some View {
@@ -127,7 +131,7 @@ struct EnergyWidgetView: View {
         unavailableContent
       }
     }
-    .foregroundStyle(palette.primary)
+    .foregroundStyle(primaryForeground)
   }
 
   private var largeContent: some View {
@@ -151,7 +155,7 @@ struct EnergyWidgetView: View {
         unavailableContent
       }
     }
-    .foregroundStyle(palette.primary)
+    .foregroundStyle(primaryForeground)
   }
 
   private var header: some View {
@@ -182,7 +186,7 @@ struct EnergyWidgetView: View {
         Text(metric.title)
       }
       .font(.caption2)
-      .foregroundStyle(palette.secondary)
+      .foregroundStyle(secondaryForeground)
       .lineLimit(1)
       Text(metric.value)
         .font(.subheadline.weight(.semibold))
@@ -206,7 +210,7 @@ struct EnergyWidgetView: View {
         Text(metric.title)
       }
       .font(.caption)
-      .foregroundStyle(palette.secondary)
+      .foregroundStyle(secondaryForeground)
       .lineLimit(1)
       Spacer(minLength: 4)
       Text(metric.value)
@@ -231,7 +235,7 @@ struct EnergyWidgetView: View {
           Text(metric.title)
         }
         .font(.caption)
-        .foregroundStyle(palette.secondary)
+        .foregroundStyle(secondaryForeground)
         Text(metric.value)
           .font(.headline)
           .lineLimit(1)

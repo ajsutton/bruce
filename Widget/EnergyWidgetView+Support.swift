@@ -6,16 +6,16 @@ extension EnergyWidgetView {
       Spacer()
       Image(systemName: "bolt.slash")
         .font(.title2)
-        .foregroundStyle(palette.secondary)
+        .foregroundStyle(secondaryForeground)
         .accessibilityHidden(true)
       Text(copy.energyUnavailable)
         .font(.caption)
         .multilineTextAlignment(.center)
-        .foregroundStyle(palette.secondary)
+        .foregroundStyle(secondaryForeground)
       Text(copy.openBruceDetails)
         .font(.caption2)
         .multilineTextAlignment(.center)
-        .foregroundStyle(palette.secondary)
+        .foregroundStyle(secondaryForeground)
       Spacer()
     }
     .frame(maxWidth: .infinity)
@@ -44,7 +44,7 @@ extension EnergyWidgetView {
       }
     }
     .font(.caption2)
-    .foregroundStyle(palette.secondary)
+    .foregroundStyle(secondaryForeground)
     .lineLimit(1)
     .fixedSize(horizontal: false, vertical: true)
     .layoutPriority(1)
