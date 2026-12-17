@@ -5,11 +5,11 @@
   @MainActor
   enum BruceCarPlayVoiceTemplates {
     static func voice(
-      state: BruceCarPlayVoiceState, images: [String: BruceCarPlayAvatar],
+      state: BruceCarPlayVoiceState, images: [OpenClawAgent.Avatar: BruceCarPlayAvatar],
       action: @escaping @MainActor @Sendable (BruceCarPlayVoiceState.Action) -> Void
     ) -> CPVoiceControlTemplate {
       let image =
-        state.agent?.identity?.avatarUrl.flatMap { images[$0]?.voiceImage }
+        state.agent?.avatar.flatMap { images[$0]?.voiceImage }
         ?? UIImage(systemName: "waveform")
       var titles = [state.title]
       if state.phase == .connected || state.phase == .connecting,
@@ -29,14 +29,14 @@
     }
 
     static func agents(
-      state: BruceCarPlayVoiceState, images: [String: BruceCarPlayAvatar],
+      state: BruceCarPlayVoiceState, images: [OpenClawAgent.Avatar: BruceCarPlayAvatar],
       select: @escaping @MainActor @Sendable (OpenClawAgent) -> Void,
       action: @escaping @MainActor @Sendable (BruceCarPlayVoiceState.Action) -> Void
     ) -> CPListTemplate {
       let items = (state.phase == .choosing && !state.needsMicrophoneSetup ? state.agents : []).map
       { agent in
         let image =
-          agent.identity?.avatarUrl.flatMap { images[$0]?.listImage }
+          agent.avatar.flatMap { images[$0]?.listImage }
           ?? UIImage(systemName: "person.crop.circle")
         let item = CPListItem(
           text: agent.displayName, detailText: agent.serverName(among: state.agents), image: image)

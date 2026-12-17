@@ -16,8 +16,8 @@
     private var observations: Set<AnyCancellable> = []
     private var modeTask: Task<Void, Never>?
     private var avatarTask: Task<Void, Never>?
-    private var avatarURLs: Set<String> = []
-    private var images: [String: BruceCarPlayAvatar] = [:]
+    private var avatars: Set<OpenClawAgent.Avatar> = []
+    private var images: [OpenClawAgent.Avatar: BruceCarPlayAvatar] = [:]
     private let presenterID = UUID()
     private var generation = UUID()
     private var isConnected = false
@@ -83,7 +83,7 @@
       } else {
         avatarTask?.cancel()
         avatarTask = nil
-        avatarURLs = []
+        avatars = []
         BruceVoicePresentation.dismissPicker(store, presenterID: presenterID)
       }
     }
@@ -193,19 +193,26 @@
     }
 
     private func loadAvatars() {
-      let urls = Set(store.agents.compactMap { $0.identity?.avatarUrl })
-      guard urls != avatarURLs else { return }
-      avatarURLs = urls
+      let sources = Set(store.agents.compactMap(\.avatar))
+      guard sources != avatars else { return }
+      avatars = sources
       avatarTask?.cancel()
-      images = images.filter { urls.contains($0.key) }
+      images = images.filter { sources.contains($0.key) }
       let generation = generation
       let loadAvatar = loadAvatar
+      let store = store
       avatarTask = Task { [weak self] in
-        for url in urls {
+        for source in sources {
           guard !Task.isCancelled else { return }
-          guard let image = await loadAvatar(url) else { continue }
+          let image =
+            switch source {
+            case .openClaw(let value): await loadAvatar(value)
+            case .gateway:
+              await store.gatewayAvatar(for: source)
+            }
+          guard let image else { continue }
           guard let self, !Task.isCancelled, self.generation == generation else { return }
-          self.images[url] = BruceCarPlayAvatar(image: image, displayScale: self.displayScale)
+          self.images[source] = BruceCarPlayAvatar(image: image, displayScale: self.displayScale)
           self.render()
         }
       }

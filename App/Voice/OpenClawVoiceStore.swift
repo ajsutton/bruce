@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import ImageIO
 import OSLog
 
 /// App-owned call lifetime: dismissing its UI or backgrounding does not end audio.
@@ -23,6 +24,7 @@ final class OpenClawVoiceStore: ObservableObject {
   @Published private(set) var isMuted = false
   @Published private(set) var problem: Problem?
   @Published var browser: Browser?
+  let gatewayAvatars = BruceGatewayAvatarStore()
   private let directory: BruceVoiceDirectory
   private var callClient: (any OpenClawVoiceServing)?
   private let systemCall: any OpenClawSystemCalling
@@ -300,6 +302,13 @@ extension OpenClawVoiceStore {
     _ = directory.cancel(id)
   }
 
+  func gatewayAvatar(for source: OpenClawAgent.Avatar) async -> CGImage? {
+    guard case .gateway(let url, let accountID) = source,
+      let client = directory.client(for: accountID)
+    else { return nil }
+    return await gatewayAvatars.image(for: source) { try await client.avatar(at: url) }
+  }
+
   func addServer(_ server: BruceVoiceServer) throws {
     try directory.add(server)
   }
@@ -337,6 +346,7 @@ extension OpenClawVoiceStore {
     if accounts != directory.accounts { accounts = directory.accounts }
     let current = accounts.flatMap(\.agents)
     if agents != current {
+      gatewayAvatars.updateSources(in: current)
       agents = current
       publishAgentRoster(current)
     }

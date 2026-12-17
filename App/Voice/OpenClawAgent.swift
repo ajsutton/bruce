@@ -7,6 +7,11 @@ struct OpenClawAgent: Decodable, Equatable, Sendable {
     var emoji: String?
   }
 
+  enum Avatar: Hashable, Sendable {
+    case openClaw(String)
+    case gateway(URL, accountID: String)
+  }
+
   struct Key: Hashable, Sendable {
     let agentID: String
     var serverID: String?
@@ -21,6 +26,12 @@ struct OpenClawAgent: Decodable, Equatable, Sendable {
   var key: Key { Key(agentID: id, serverID: serverID) }
   var name: String?
   var identity: Identity?
+  var gatewayAvatarURL: URL?
+
+  var avatar: Avatar? {
+    if let gatewayAvatarURL { return .gateway(gatewayAvatarURL, accountID: key.accountID) }
+    return identity?.avatarUrl.map(Avatar.openClaw)
+  }
 
   var displayName: String { name ?? identity?.name ?? id }
 

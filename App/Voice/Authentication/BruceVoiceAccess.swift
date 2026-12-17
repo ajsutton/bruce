@@ -42,7 +42,7 @@ struct BruceVoiceAccess {
     try credentials.delete("access-session")
   }
 
-  private func savedSession() throws -> CloudflareAccessSession? {
+  func savedSession() throws -> CloudflareAccessSession? {
     guard let data = try credentials.load("access-session"),
       let session = try? JSONDecoder().decode(CloudflareAccessSession.self, from: data),
       session.origin == (try CloudflareAccessOrigin(server.origin))

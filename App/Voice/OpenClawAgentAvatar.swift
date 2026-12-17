@@ -4,13 +4,14 @@ import SwiftUI
 struct OpenClawAgentAvatar: View {
   let agent: OpenClawAgent
   var size: CGFloat = 56
-  @State private var thumbnail: CGImage?
+  @Environment(\.bruceVoiceStore) private var store
+  @State private var thumbnail: (source: OpenClawAgent.Avatar, image: CGImage)?
 
   var body: some View {
     Group {
-      if let thumbnail {
-        Image(decorative: thumbnail, scale: 1).resizable().scaledToFill()
-      } else if let value = agent.identity?.avatarUrl,
+      if let image = currentImage {
+        Image(decorative: image, scale: 1).resizable().scaledToFill()
+      } else if case .openClaw(let value) = agent.avatar,
         let url = URL(string: value), url.scheme == "https"
       {
         AsyncImage(url: url) { image in
@@ -25,12 +26,24 @@ struct OpenClawAgentAvatar: View {
     .frame(width: size, height: size)
     .clipShape(Circle())
     .accessibilityHidden(true)
-    .task(id: agent.identity?.avatarUrl) {
+    .task(id: agent.avatar) {
       thumbnail = nil
-      let image = await OpenClawAvatarCache.shared.image(for: agent.identity?.avatarUrl)
-      guard !Task.isCancelled else { return }
-      thumbnail = image
+      guard let avatar = agent.avatar else { return }
+      let image =
+        switch avatar {
+        case .openClaw(let value): await OpenClawAvatarCache.shared.image(for: value)
+        case .gateway:
+          await store?.gatewayAvatar(for: avatar)
+        }
+      guard !Task.isCancelled, let image else { return }
+      thumbnail = (avatar, image)
     }
+  }
+
+  private var currentImage: CGImage? {
+    guard let avatar = agent.avatar else { return nil }
+    if thumbnail?.source == avatar { return thumbnail?.image }
+    return store?.gatewayAvatars.cachedImage(for: avatar)
   }
 
   private var fallback: some View {

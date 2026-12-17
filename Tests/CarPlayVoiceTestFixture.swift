@@ -14,7 +14,8 @@
     let coordinator: BruceCarPlayVoiceCoordinator
 
     init(
-      agents: [OpenClawAgent], microphonePermission: @escaping () -> Bool = { true },
+      agents: [OpenClawAgent], server: BruceVoiceServer? = nil,
+      microphonePermission: @escaping () -> Bool = { true },
       loadAvatar: @escaping @MainActor (String) async -> CGImage? = { _ in nil }
     ) {
       client = VoiceClientDouble()
@@ -22,7 +23,18 @@
       system = VoiceSystemDouble()
       audio = VoiceAudioDouble()
       let callAudio = audio
-      store = OpenClawVoiceStore(client: client, systemCall: system, makeAudio: { callAudio })
+      if let server {
+        let client = client
+        let legacyClient = VoiceClientDouble()
+        legacyClient.savedSession = false
+        let directory = BruceVoiceDirectory(servers: BruceVoiceServer.defaults + [server]) {
+          $0 == server ? client : legacyClient
+        }
+        store = OpenClawVoiceStore(
+          directory: directory, systemCall: system, makeAudio: { callAudio })
+      } else {
+        store = OpenClawVoiceStore(client: client, systemCall: system, makeAudio: { callAudio })
+      }
       presenter = Presenter()
       let mode = BruceModeController(store: ModeStore(), iconApplier: IconApplier())
       coordinator = BruceCarPlayVoiceCoordinator(

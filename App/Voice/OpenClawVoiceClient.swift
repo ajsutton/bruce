@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 
 typealias BruceVoiceSignIn = @MainActor @Sendable (URL) throws -> Void
 
@@ -6,6 +7,7 @@ typealias BruceVoiceSignIn = @MainActor @Sendable (URL) throws -> Void
 protocol OpenClawVoiceServing: AnyObject {
   var onDisconnect: (() -> Void)? { get set }
   func hasSavedSession() throws -> Bool
+  func avatar(at url: URL) async throws -> CGImage?
   func agents(signIn: @escaping BruceVoiceSignIn) async throws
     -> [OpenClawAgent]
   func connect(signIn: @escaping BruceVoiceSignIn) async throws
@@ -17,6 +19,7 @@ protocol OpenClawVoiceServing: AnyObject {
 
 extension OpenClawVoiceServing {
   func hasSavedSession() throws -> Bool { true }
+  func avatar(at url: URL) async throws -> CGImage? { nil }
 }
 
 @MainActor

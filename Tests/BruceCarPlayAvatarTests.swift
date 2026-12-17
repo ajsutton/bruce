@@ -43,6 +43,36 @@
       await transition(fixture.store, to: .idle) { fixture.coordinator.disconnect() }
     }
 
+    func testGatewayAvatarUsesItsAccountClientAndReachesTheAgentList() async throws {
+      let photo = try image()
+      let url = try XCTUnwrap(
+        URL(string: "https://gateway.example/settings/icons/akubra.svg?v=2"))
+      let agent = OpenClawAgent(id: "bruce", name: "Bruce", identity: nil, gatewayAvatarURL: url)
+      let server = try XCTUnwrap(BruceVoiceServer(address: "gateway.example", kind: .gateway))
+      let fixture = CarPlayVoiceTestFixture(agents: [agent], server: server)
+      fixture.client.gatewayAvatarImage = photo
+      let delivered = expectation(description: "Authorized Gateway avatar presented")
+      var didDeliver = false
+      fixture.presenter.onPresent = { [weak self] template in
+        if !didDeliver, self?.photo(template) === photo {
+          didDeliver = true
+          delivered.fulfill()
+        }
+      }
+
+      await transition(fixture.store, to: .choosing) { fixture.coordinator.connect() }
+      await fulfillment(of: [delivered], timeout: 3)
+
+      let source = try XCTUnwrap(fixture.store.agents.first?.avatar)
+      XCTAssertEqual(source, .gateway(url, accountID: server.id))
+      XCTAssertTrue(fixture.store.gatewayAvatars.cachedImage(for: source) === photo)
+      let reused = await fixture.store.gatewayAvatar(for: source)
+      XCTAssertTrue(reused === photo)
+      XCTAssertEqual(fixture.client.avatarRequests, [url])
+      XCTAssertTrue(self.photo(fixture.presenter.templates.last) === photo)
+      await transition(fixture.store, to: .idle) { fixture.coordinator.disconnect() }
+    }
+
     func testBlockedOldAvatarCannotReplaceTheRefreshedAgentPhoto() async throws {
       let oldImage = try image()
       let newImage = try image()

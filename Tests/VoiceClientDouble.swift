@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 
 @testable import Bruce
 
@@ -23,6 +24,14 @@ final class VoiceClientDouble: OpenClawVoiceServing {
   var connectCount = 0
   var connectSignInURL: URL?
   var signInURL: URL?
+
+  var gatewayAvatarImage: CGImage?
+  private(set) var avatarRequests: [URL] = []
+
+  func avatar(at url: URL) async throws -> CGImage? {
+    avatarRequests.append(url)
+    return gatewayAvatarImage
+  }
 
   func hasSavedSession() throws -> Bool {
     if failsSessionRead { throw CloudflareAccessError.storageFailed }

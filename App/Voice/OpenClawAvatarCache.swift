@@ -40,7 +40,7 @@ actor OpenClawAvatarCache {
     }
   }
 
-  private func image(data: Data) -> CGImage? {
+  func image(data: Data) -> CGImage? {
     let key = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     if let image = images[key] { return image }
     guard

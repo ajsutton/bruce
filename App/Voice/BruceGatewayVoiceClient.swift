@@ -1,10 +1,12 @@
 import Foundation
+import ImageIO
 
 @MainActor
 final class BruceGatewayVoiceClient: OpenClawVoiceServing {
   private struct Roster: Decodable {
     let agents: [String]
     let displayNames: [String: String]?
+    let avatarUrls: [String: String]?
   }
 
   private struct Failure: Decodable {
@@ -69,8 +71,23 @@ final class BruceGatewayVoiceClient: OpenClawVoiceServing {
     let roster = try decoder.decode(Roster.self, from: data)
     var ids = Set<String>()
     return roster.agents.filter { ids.insert($0).inserted }.map { id in
-      OpenClawAgent(id: id, name: roster.displayNames?[id], identity: nil)
+      OpenClawAgent(
+        id: id, name: roster.displayNames?[id], identity: nil,
+        gatewayAvatarURL: BruceGatewayAvatar.url(roster.avatarUrls?[id], origin: origin))
     }
+  }
+
+  func avatar(at url: URL) async throws -> CGImage? {
+    guard let access = try authentication.savedSession() else { return nil }
+    return try await Self.avatar(at: url, access: access, client: authentication.client)
+  }
+
+  static func avatar(
+    at url: URL, access: CloudflareAccessSession, client: CloudflareAccessClient
+  ) async throws -> CGImage? {
+    guard url.scheme?.lowercased() == "https" else { return nil }
+    let request = try Self.request(url: url, access: access)
+    return try await BruceGatewayAvatar.image(for: request, client: client)
   }
 
   func connect(signIn: @escaping BruceVoiceSignIn) async throws {
