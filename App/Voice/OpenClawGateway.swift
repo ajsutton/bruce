@@ -11,17 +11,16 @@ final class OpenClawGateway: OpenClawRequesting {
   private let session: URLSession
   private var socket: URLSessionWebSocketTask?
   private var receiver: Task<Void, Never>?
-  private var heartbeat: Task<Void, Never>?
+  private let heartbeat = VoiceSocketHeartbeat()
   private var pending: [String: Pending] = [:]
   var onTalkEvent: ((OpenClawTalkEvent) -> Void)?
   var onDisconnect: (() -> Void)?
 
   init() {
-    let configuration = URLSessionConfiguration.ephemeral
-    configuration.httpCookieStorage = nil
-    configuration.urlCredentialStorage = nil
-    session = URLSession(configuration: configuration)
+    session = CloudflareAccessClient.session(resourceTimeout: 7 * 24 * 60 * 60)
   }
+
+  deinit { session.invalidateAndCancel() }
 
   func connect(access: CloudflareAccessSession, identity: OpenClawDeviceIdentity) async throws {
     close()
@@ -57,7 +56,7 @@ final class OpenClawGateway: OpenClawRequesting {
       beginReceiving(socket)
       _ = try await call("connect", parameters: identity.connectParameters(challenge: payload))
       try Task.checkCancellation()
-      beginHeartbeat(socket)
+      heartbeat.start(for: socket) { [weak self] in self?.socketEnded(socket) }
     } catch {
       close()
       throw error
@@ -72,29 +71,16 @@ final class OpenClawGateway: OpenClawRequesting {
           self?.accept(frame)
         }
       } catch {
-        guard !Task.isCancelled, self?.socket === socket else { return }
-        self?.close()
-        self?.onDisconnect?()
+        guard !Task.isCancelled else { return }
+        self?.socketEnded(socket)
       }
     }
   }
 
-  private func beginHeartbeat(_ socket: URLSessionWebSocketTask) {
-    heartbeat = Task { [weak self] in
-      do {
-        while !Task.isCancelled {
-          try await Task.sleep(for: .seconds(15))
-          socket.sendPing { [weak self] error in
-            guard error != nil else { return }
-            Task { @MainActor [weak self] in
-              guard self?.socket === socket else { return }
-              self?.close()
-              self?.onDisconnect?()
-            }
-          }
-        }
-      } catch { return }
-    }
+  private func socketEnded(_ socket: URLSessionWebSocketTask) {
+    guard self.socket === socket else { return }
+    close()
+    onDisconnect?()
   }
 
   func call(
@@ -138,8 +124,7 @@ final class OpenClawGateway: OpenClawRequesting {
   func close() {
     receiver?.cancel()
     receiver = nil
-    heartbeat?.cancel()
-    heartbeat = nil
+    heartbeat.stop()
     socket?.cancel(with: .normalClosure, reason: nil)
     socket = nil
     let requests = pending

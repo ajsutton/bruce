@@ -5,7 +5,8 @@ enum BruceAccessibilityIdentifier {
   static let climatePresetRow = "climate.preset.row"
   static let connectionStatus = "connection.status"
   static let connectionDisconnect = "connection.disconnect"
-  static let openClawLogout = "voice.logout"
-  static let openClawLoggedOut = "voice.logged.out"
+  static let voiceAccounts = "voice.accounts"
+  static let voiceAddServer = "voice.server.add"
+  static let voiceServerAddress = "voice.server.address"
   static let panelTestContentReady = "panel.test.content.ready"
 }

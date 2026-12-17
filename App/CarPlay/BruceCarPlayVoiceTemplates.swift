@@ -38,7 +38,8 @@
         let image =
           agent.identity?.avatarUrl.flatMap { images[$0]?.listImage }
           ?? UIImage(systemName: "person.crop.circle")
-        let item = CPListItem(text: agent.displayName, detailText: nil, image: image)
+        let item = CPListItem(
+          text: agent.displayName, detailText: agent.serverName(among: state.agents), image: image)
         item.handler = { @Sendable _, completion in
           Task { @MainActor in
             select(agent)

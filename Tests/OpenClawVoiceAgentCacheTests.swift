@@ -17,7 +17,7 @@ final class OpenClawVoiceAgentCacheTests: XCTestCase {
     XCTAssertEqual(store.agents.map(\.id), ["house"])
     XCTAssertEqual(client.rosterCount, 1)
     XCTAssertEqual(client.connectCount, 0)
-    await transition(store, to: .choosing) { store.refreshAgents() }
+    await rosterSettles(store, as: .ready) { store.refreshAgents() }
     XCTAssertEqual(store.agents.map(\.id), ["family"])
     XCTAssertEqual(client.rosterCount, 2)
     await transition(store, to: .idle) { store.end(returnToPicker: false) }
@@ -28,7 +28,7 @@ final class OpenClawVoiceAgentCacheTests: XCTestCase {
     await transition(freshStore, to: .idle) { freshStore.end(returnToPicker: false) }
   }
 
-  func testCachedPickerCanReauthenticateBeforeStartingTheSystemCall() async throws {
+  func testAnExpiredSessionDuringCallStartupReturnsToAccountRecovery() async throws {
     let client = VoiceClientDouble()
     let agent = OpenClawAgent(id: "house", name: "Bruce — House", identity: nil)
     client.roster = [agent]
@@ -36,17 +36,12 @@ final class OpenClawVoiceAgentCacheTests: XCTestCase {
     let store = OpenClawVoiceStore(
       client: client, systemCall: system, makeAudio: { VoiceAudioDouble() })
     await transition(store, to: .choosing) { store.prepare() }
-    await transition(store, to: .idle) { store.end(returnToPicker: false) }
-    store.prepare()
     client.connectSignInURL = try XCTUnwrap(URL(string: "https://example.invalid/sign-in"))
-    await transition(store, to: .signingIn) { store.start(agent) }
+    await transition(store, to: .failed) { store.start(agent) }
+    XCTAssertEqual(store.accounts.first?.status, .signInRequired)
+    XCTAssertNil(store.browser)
     XCTAssertTrue(system.agents.isEmpty)
     XCTAssertTrue(client.startedAgents.isEmpty)
-    let browser = try XCTUnwrap(store.browser)
-    await transition(store, to: .connected) { store.continueSignIn(browserID: browser.id) }
-    XCTAssertEqual(client.rosterCount, 1)
-    XCTAssertEqual(client.connectCount, 1)
-    await transition(store, to: .idle) { store.end(returnToPicker: false) }
   }
 
   func testAFailedCallInvalidatesTheCacheForRetry() async {
@@ -68,30 +63,10 @@ final class OpenClawVoiceAgentCacheTests: XCTestCase {
     XCTAssertEqual(store.phase, .choosing)
     XCTAssertEqual(client.rosterCount, 2)
     client.roster = [agent]
-    await transition(store, to: .choosing) { store.refreshAgents() }
+    await rosterSettles(store, as: .ready) { store.refreshAgents() }
     XCTAssertEqual(store.agents.map(\.id), [agent.id])
     XCTAssertEqual(client.rosterCount, 3)
     await transition(store, to: .idle) { store.end(returnToPicker: false) }
-  }
-
-  func testInteractiveSignInDoesNotStartTheCallTimeout() async throws {
-    let client = VoiceClientDouble()
-    let agent = OpenClawAgent(id: "house", name: "Bruce — House", identity: nil)
-    client.roster = [agent]
-    client.connectSignInURL = try XCTUnwrap(URL(string: "https://example.invalid/sign-in"))
-    var deadlines = 0
-    let store = OpenClawVoiceStore(
-      client: client, systemCall: VoiceSystemDouble(), makeAudio: { VoiceAudioDouble() },
-      waitForConnectionTimeout: { _ in
-        deadlines += 1
-        throw CancellationError()
-      })
-    await transition(store, to: .choosing) { store.prepare() }
-    await transition(store, to: .signingIn) { store.start(agent) }
-    XCTAssertEqual(deadlines, 0)
-    await transition(store, to: .idle) { store.end(returnToPicker: false) }
-    XCTAssertEqual(deadlines, 0)
-    XCTAssertTrue(client.startedAgents.isEmpty)
   }
 
   func testLateFailureDuringNormalHangupPreservesCachedAgents() async {
@@ -112,7 +87,7 @@ final class OpenClawVoiceAgentCacheTests: XCTestCase {
     await transition(store, to: .idle) { store.end(returnToPicker: false) }
   }
 
-  func testCancellingRefreshRejectsTheLateRoster() async {
+  func testReopeningAfterCancellingRefreshLoadsAgentsBeforeShowingThemAgain() async {
     let client = VoiceClientDouble()
     client.roster = [OpenClawAgent(id: "house", name: "Bruce — House", identity: nil)]
     let store = OpenClawVoiceStore(client: client, systemCall: VoiceSystemDouble())
@@ -128,6 +103,12 @@ final class OpenClawVoiceAgentCacheTests: XCTestCase {
     }
     XCTAssertTrue(store.agents.isEmpty)
     XCTAssertEqual(store.phase, .idle)
+
+    client.blocksRoster = false
+    client.roster = [OpenClawAgent(id: "family", identity: nil)]
+    await transition(store, to: .choosing) { store.prepare() }
+    XCTAssertEqual(store.agents.map(\.id), ["family"])
+    XCTAssertEqual(client.rosterCount, 3)
   }
 
   func testExplicitRefreshFailureIsShownAndCanBeRetried() async {
@@ -136,11 +117,10 @@ final class OpenClawVoiceAgentCacheTests: XCTestCase {
     let store = OpenClawVoiceStore(client: client, systemCall: VoiceSystemDouble())
     await transition(store, to: .choosing) { store.prepare() }
     client.failsRoster = true
-    await transition(store, to: .failed) { store.refreshAgents() }
-    XCTAssertNotNil(store.problem)
+    await rosterSettles(store, as: .unavailable) { store.refreshAgents() }
     XCTAssertTrue(store.agents.isEmpty)
     client.failsRoster = false
-    await transition(store, to: .choosing) { store.prepare() }
+    await rosterSettles(store, as: .ready) { store.refreshAgents() }
     XCTAssertEqual(client.rosterCount, 3)
     await transition(store, to: .idle) { store.end(returnToPicker: false) }
   }
@@ -155,10 +135,10 @@ final class OpenClawVoiceAgentCacheTests: XCTestCase {
     await transition(store, to: .choosing) { store.prepare() }
 
     client.failsRoster = true
-    await transition(store, to: .failed) { store.refreshAgents() }
+    await rosterSettles(store, as: .unavailable) { store.refreshAgents() }
     client.failsRoster = false
     client.roster = [OpenClawAgent(id: "family", identity: nil)]
-    await transition(store, to: .choosing) { store.prepare() }
+    await rosterSettles(store, as: .ready) { store.refreshAgents() }
 
     XCTAssertEqual(published, [["house"], [], ["family"]])
     await transition(store, to: .idle) { store.end(returnToPicker: false) }
@@ -213,6 +193,17 @@ final class OpenClawVoiceAgentCacheTests: XCTestCase {
 
     XCTAssertEqual(client.startedAgents, ["house", "family"])
     await transition(store, to: .idle) { store.end(returnToPicker: false) }
+  }
+
+  private func rosterSettles(
+    _ store: OpenClawVoiceStore, as status: BruceVoiceAccount.Status, action: () -> Void
+  ) async {
+    let reached = expectation(description: "Account reaches \(status)")
+    let subscription = store.$accounts.dropFirst().first(where: { $0.first?.status == status })
+      .sink { _ in reached.fulfill() }
+    action()
+    await fulfillment(of: [reached], timeout: 3)
+    withExtendedLifetime(subscription) {}
   }
 
   private func transition(

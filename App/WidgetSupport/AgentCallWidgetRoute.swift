@@ -4,7 +4,7 @@
   enum AgentCallWidgetRoute {
     enum Destination: Equatable {
       case voice
-      case call(agentID: String)
+      case call(agentID: String, serverID: String? = nil)
     }
 
     static let kind = "AgentCallWidget"
@@ -21,7 +21,8 @@
     }
 
     static func callURL(
-      agentID: String, ticket: UUID, bundleIdentifier: String? = Bundle.main.bundleIdentifier
+      agentID: String, serverID: String? = nil, ticket: UUID,
+      bundleIdentifier: String? = Bundle.main.bundleIdentifier
     ) -> URL? {
       guard let voiceURL = url(bundleIdentifier: bundleIdentifier),
         var components = URLComponents(url: voiceURL, resolvingAgainstBaseURL: false)
@@ -31,14 +32,19 @@
         URLQueryItem(name: "agent", value: agentID),
         URLQueryItem(name: "ticket", value: ticket.uuidString),
       ]
+      if let serverID {
+        components.queryItems?.append(URLQueryItem(name: "server", value: serverID))
+      }
       return components.url
     }
 
     static func destination(in urls: [URL], roster: AgentCallWidgetRoster?) -> Destination? {
       if let roster {
         for agent in roster.agents {
-          if let link = callURL(agentID: agent.id, ticket: roster.ticket), urls.contains(link) {
-            return .call(agentID: agent.id)
+          if let link = callURL(agentID: agent.id, serverID: agent.serverID, ticket: roster.ticket),
+            urls.contains(link)
+          {
+            return .call(agentID: agent.id, serverID: agent.serverID)
           }
         }
       }

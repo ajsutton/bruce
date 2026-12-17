@@ -21,6 +21,7 @@ private struct BruceVoiceSidebarView: View {
   @ObservedObject var store: OpenClawVoiceStore
   let mode: BruceMode
   @State private var presenterID = UUID()
+  @State private var showsAccounts = false
   @Environment(\.openURL) private var openURL
   private var copy: VoiceCopy { VoiceCopy(mode: mode) }
 
@@ -32,17 +33,21 @@ private struct BruceVoiceSidebarView: View {
           toggleMute: store.toggleMute, end: { store.end() }
         )
       } else if store.phase == .idle {
-        Button {
-          store.prepare()
-        } label: {
-          Label(copy.title, systemImage: "waveform").frame(maxWidth: .infinity)
+        HStack {
+          Button {
+            store.prepare()
+          } label: {
+            Label(copy.title, systemImage: "waveform").frame(maxWidth: .infinity)
+          }
+          .buttonStyle(.bordered)
+          accountsButton
         }
-        .buttonStyle(.bordered)
       } else {
         HStack(alignment: .top) {
           Text(copy.title).font(.headline)
           Spacer(minLength: 4)
-          if store.phase == .choosing {
+          accountsButton
+          if store.phase == .choosing, !store.agents.isEmpty {
             Button(action: store.refreshAgents) { Image(systemName: "arrow.clockwise") }
               .help(copy.refreshAgents)
               .accessibilityLabel(copy.refreshAgents)
@@ -56,6 +61,17 @@ private struct BruceVoiceSidebarView: View {
         preparation
       }
     }
+    .sheet(isPresented: $showsAccounts, onDismiss: store.cancelAccountSignIn) {
+      NavigationStack {
+        BruceVoiceAccountsView(store: store, mode: mode)
+          .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+              Button(copy.done) { showsAccounts = false }
+            }
+          }
+      }
+      .frame(minWidth: 360, idealWidth: 440, minHeight: 400, idealHeight: 500)
+    }
     .onAppear { store.presentPicker(id: presenterID) }
     .onDisappear { BruceVoicePresentation.dismissPicker(store, presenterID: presenterID) }
     #if os(macOS)
@@ -67,23 +83,50 @@ private struct BruceVoiceSidebarView: View {
     #endif
   }
 
+  private var accountsButton: some View {
+    Button {
+      if store.phase == .idle { store.prepare() }
+      showsAccounts = true
+    } label: {
+      Image(systemName: "person.crop.circle")
+    }
+    .help(copy.accounts)
+    .accessibilityLabel(copy.accounts)
+  }
+
+  @ViewBuilder private var emptyRoster: some View {
+    if store.hasAccountStorageError {
+      Text(copy.accountStorageUnavailable).font(.caption).foregroundStyle(.secondary)
+    } else if let account = BruceVoiceAccount.nextAction(in: store.accounts) {
+      Text(copy.status(account.status)).font(.caption).foregroundStyle(.secondary)
+      BruceVoiceAccountAction(account: account, store: store, mode: mode)
+    } else {
+      Text(copy.empty).font(.caption).foregroundStyle(.secondary)
+    }
+  }
+
   @ViewBuilder private var preparation: some View {
     switch store.phase {
     case .choosing:
       if store.agents.isEmpty {
-        Text(copy.empty).font(.caption).foregroundStyle(.secondary)
+        emptyRoster
       } else {
         ScrollView {
           VStack(spacing: 8) {
-            ForEach(store.agents) { agent in
+            ForEach(store.agents, id: \.key) { agent in
               Button {
                 store.start(agent)
               } label: {
                 HStack(spacing: 8) {
                   OpenClawAgentAvatar(agent: agent, size: 28)
-                  Text(agent.displayName).font(.subheadline)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                  VStack(alignment: .leading) {
+                    Text(agent.displayName).font(.subheadline)
+                    if let name = agent.serverName(among: store.agents) {
+                      Text(name).font(.caption).foregroundStyle(.secondary)
+                    }
+                  }
+                  .fixedSize(horizontal: false, vertical: true)
+                  .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(6)
                 .contentShape(Rectangle())

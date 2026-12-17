@@ -49,28 +49,11 @@ final class BrucePanelsScreen {
     )
     application.buttons[BruceAccessibilityIdentifier.connectionStatus].tap()
     waitForExistence(application.navigationBars["Connection"], description: "connection management")
-    record("Scroll connection details to the account actions")
+    record("Scroll connection details to the disconnect action")
     application.collectionViews.firstMatch.swipeUp()
     waitForElement(
       application.buttons[BruceAccessibilityIdentifier.connectionDisconnect],
       description: "the existing Home Assistant disconnect control"
-    )
-    waitForElement(
-      application.buttons[BruceAccessibilityIdentifier.openClawLogout],
-      description: "the separate OpenClaw logout control"
-    )
-  }
-
-  func logOutOpenClaw() {
-    record("Log out of OpenClaw")
-    application.buttons[BruceAccessibilityIdentifier.openClawLogout].tap()
-    waitForExistence(
-      application.staticTexts[BruceAccessibilityIdentifier.openClawLoggedOut],
-      description: "confirmation that OpenClaw is logged out"
-    )
-    waitForElement(
-      application.buttons[BruceAccessibilityIdentifier.connectionDisconnect],
-      description: "the Home Assistant connection to remain available"
     )
   }
 
@@ -359,5 +342,49 @@ extension BrucePanelsScreen {
         )
       )
     }
+  }
+}
+
+extension BrucePanelsScreen {
+  func openVoiceAccounts() {
+    record("Select the Voice tab")
+    let voiceTab = tab("Voice")
+    waitForElement(voiceTab, description: "the Voice tab")
+    tab("Voice").tap()
+    let accounts = application.buttons[BruceAccessibilityIdentifier.voiceAccounts]
+    waitForElement(accounts, description: "the Voice Accounts button")
+    record("Open Voice Accounts")
+    application.buttons[BruceAccessibilityIdentifier.voiceAccounts].tap()
+    waitForExistence(application.navigationBars["Voice Accounts"], description: "Voice Accounts")
+  }
+
+  func signOutOfVoice() {
+    record("Sign out of the existing voice server")
+    let signOut = application.buttons["Sign Out, bruce.thesuttons.name"]
+    waitForElement(signOut, description: "the voice account sign-out button")
+    application.buttons["Sign Out, bruce.thesuttons.name"].tap()
+    waitForExistence(
+      application.buttons["Sign In to bruce.thesuttons.name"],
+      description: "the existing voice server offering sign-in")
+  }
+
+  func addVoiceServer() {
+    record("Open the Add Server form")
+    let add = application.buttons[BruceAccessibilityIdentifier.voiceAddServer]
+    waitForElement(add, description: "the Add Server action")
+    application.buttons[BruceAccessibilityIdentifier.voiceAddServer].tap()
+    let address = application.textFields[BruceAccessibilityIdentifier.voiceServerAddress]
+    waitForElement(address, description: "the server address field")
+    record("Focus the server address field")
+    application.textFields[BruceAccessibilityIdentifier.voiceServerAddress].tap()
+    record("Enter gateway.example")
+    application.textFields[BruceAccessibilityIdentifier.voiceServerAddress].typeText(
+      "gateway.example")
+    let confirm = application.buttons["Add"]
+    waitForElement(confirm, description: "confirmation of the new address")
+    record("Save the new server")
+    application.buttons["Add"].tap()
+    waitForExistence(
+      application.buttons["Sign In to gateway.example"], description: "the new account sign-in")
   }
 }

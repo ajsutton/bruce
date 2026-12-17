@@ -3,9 +3,18 @@
   import OSLog
 
   struct AgentCallWidgetRoster: Codable, Sendable {
-    struct Agent: Codable, Equatable, Identifiable, Sendable {
+    struct AgentKey: Hashable {
+      let id: String
+      let serverID: String?
+    }
+
+    struct Agent: Codable, Equatable, Sendable {
       let id: String
       let name: String
+      var serverID: String?
+      var serverName: String?
+
+      var key: AgentKey { AgentKey(id: id, serverID: serverID) }
     }
 
     let agents: [Agent]

@@ -71,7 +71,7 @@
         }
       }
       fixture.client.roster = [agent(avatar: "new")]
-      await transition(fixture.store, to: .choosing) { fixture.store.refreshAgents() }
+      fixture.store.refreshAgents()
       await fulfillment(of: [delivered], timeout: 3)
       let count = fixture.presenter.templates.count
       oldLoad?.resume(returning: oldImage)

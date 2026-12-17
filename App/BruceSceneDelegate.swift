@@ -25,8 +25,8 @@
           in: urls, roster: AgentCallWidgetRoster.load())
       else { return }
       voiceRequestID += 1
-      if case .call(let agentID) = destination {
-        BruceVoiceRuntime.shared.store.callAgent(id: agentID)
+      if case .call(let agentID, let serverID) = destination {
+        BruceVoiceRuntime.shared.store.callAgent(id: agentID, serverID: serverID)
       }
     }
 

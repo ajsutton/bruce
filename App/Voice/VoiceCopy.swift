@@ -1,3 +1,5 @@
+import Foundation
+
 struct VoiceCopy {
   let mode: BruceMode
 
@@ -25,10 +27,8 @@ struct VoiceCopy {
   var done: String { text("voice.done") }
   var retry: String { text("voice.retry") }
   var logOut: String { text("voice.logOut") }
-  var loggedOut: String { text("voice.loggedOut") }
   var loggingOut: String { text("voice.loggingOut") }
   var logoutFailed: String { text("voice.logoutFailed") }
-  var logoutExplanation: String { text("voice.logoutExplanation") }
   var signIn: String { text("voice.signIn") }
   var continueSignIn: String { text("voice.continueSignIn") }
   var signInDescription: String { text("voice.signInDescription") }
@@ -36,6 +36,57 @@ struct VoiceCopy {
   var failed: String { text("voice.failed") }
   var ending: String { text("voice.ending") }
   var returnToCall: String { text("voice.returnToCall") }
+
+  var accountStorageUnavailable: String { text("voice.accountStorageUnavailable") }
+  var accounts: String { text("voice.accounts") }
+  var accountStatus: String { text("voice.accountStatus") }
+  var addServer: String { text("voice.addServer") }
+  var addServerDescription: String { text("voice.addServerDescription") }
+  var accountActionFailed: String { text("voice.accountActionFailed") }
+  var serverAddress: String { text("voice.serverAddress") }
+  var serverType: String { text("voice.serverType") }
+  var invalidServerAddress: String { text("voice.invalidServerAddress") }
+  var serverAlreadyAdded: String { text("voice.serverAlreadyAdded") }
+  var removeServer: String { text("voice.removeServer") }
+  var removeServerFailed: String { text("voice.removeServerFailed") }
+  var cancel: String { text("voice.cancel") }
+  var cancelSignIn: String { text("voice.cancelSignIn") }
+  var add: String { text("voice.add") }
+  var signInAgain: String { text("voice.signInAgain") }
+  var viewAccountSetup: String { text("voice.viewAccountSetup") }
+
+  func accountAction(_ action: String, server: BruceVoiceServer) -> String {
+    String(format: text("voice.accountActionAccessibility"), action, server.name)
+  }
+
+  func signInTo(_ name: String) -> String {
+    String(format: text("voice.signInTo"), name)
+  }
+
+  func removeServerMessage(_ name: String) -> String {
+    String(format: text("voice.removeServerMessage"), name)
+  }
+
+  func serverKind(_ kind: BruceVoiceServer.Kind) -> String {
+    switch kind {
+    case .gateway: text("voice.serverKindGateway")
+    case .openClaw: text("voice.serverKindOpenClaw")
+    }
+  }
+
+  func status(_ status: BruceVoiceAccount.Status) -> String {
+    switch status {
+    case .unchecked, .loading: loading
+    case .signingIn: text("voice.accountSigningIn")
+    case .signedOut: text("voice.accountSignedOut")
+    case .signInRequired: text("voice.accountSignInRequired")
+    case .slackLinkRequired: text("voice.accountSlackLinkRequired")
+    case .noAccess: text("voice.accountNoAccess")
+    case .unavailable: text("voice.accountUnavailable")
+    case .ready: text("voice.accountReady")
+    case .signingOut: loggingOut
+    }
+  }
 
   func message(_ problem: OpenClawVoiceStore.Problem?) -> String {
     switch problem {

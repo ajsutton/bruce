@@ -5,7 +5,7 @@
   @MainActor
   final class BruceCarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate {
     private var coordinator: BruceCarPlayVoiceCoordinator?
-    private var widgetAgentID: String?
+    private var widgetAgent: OpenClawAgent.Key?
 
     func scene(
       _ scene: UIScene,
@@ -31,9 +31,9 @@
       self.coordinator = coordinator
       let state = templateApplicationScene.activationState
       coordinator.connect(isVisible: state == .foregroundActive || state == .foregroundInactive)
-      if let widgetAgentID {
-        self.widgetAgentID = nil
-        coordinator.callAgentFromWidget(id: widgetAgentID)
+      if let widgetAgent {
+        self.widgetAgent = nil
+        coordinator.callAgentFromWidget(id: widgetAgent.agentID, serverID: widgetAgent.serverID)
       }
     }
 
@@ -50,13 +50,13 @@
 
     private func handleURLs(_ urls: [URL]) {
       guard !urls.isEmpty,
-        case .call(let agentID) = AgentCallWidgetRoute.destination(
+        case .call(let agentID, let serverID) = AgentCallWidgetRoute.destination(
           in: urls, roster: AgentCallWidgetRoster.load())
       else { return }
       if let coordinator {
-        coordinator.callAgentFromWidget(id: agentID)
+        coordinator.callAgentFromWidget(id: agentID, serverID: serverID)
       } else {
-        widgetAgentID = agentID
+        widgetAgent = OpenClawAgent.Key(agentID: agentID, serverID: serverID)
       }
     }
   }

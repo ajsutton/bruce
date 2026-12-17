@@ -117,7 +117,7 @@ final class OpenClawVoiceStoreTests: XCTestCase {
     let store = OpenClawVoiceStore(client: client, systemCall: VoiceSystemDouble())
     await transition(store, to: .choosing) { store.prepare() }
     await transition(store, to: .idle) { BruceVoicePresentation.dismissPicker(store) }
-    XCTAssertEqual(client.closeCount, 1)
+    XCTAssertEqual(client.closeCount, 0)
   }
 
   func testRemovingPickerPreservesActiveConversation() async {
@@ -149,7 +149,7 @@ final class OpenClawVoiceStoreTests: XCTestCase {
     await transition(store, to: .idle) {
       BruceVoicePresentation.dismissPicker(store, presenterID: second)
     }
-    XCTAssertEqual(client.closeCount, 1)
+    XCTAssertEqual(client.closeCount, 0)
   }
 
   func testSignInBrowserDeliverySurvivesTheInitiatingWindowClosing() throws {
@@ -178,7 +178,7 @@ final class OpenClawVoiceStoreTests: XCTestCase {
     let client = VoiceClientDouble()
     client.signInURL = try XCTUnwrap(URL(string: "https://example.invalid/sign-in"))
     let store = OpenClawVoiceStore(client: client, systemCall: VoiceSystemDouble())
-    await transition(store, to: .signingIn) { store.prepare() }
+    await transition(store, to: .signingIn) { store.signIn(to: BruceVoiceServer.legacyID) }
     let browser = try XCTUnwrap(store.browser)
     await transition(store, to: .choosing) {
       store.continueSignIn(browserID: browser.id)
@@ -187,6 +187,20 @@ final class OpenClawVoiceStoreTests: XCTestCase {
     XCTAssertEqual(client.closeCount, 0)
     XCTAssertNil(store.browser)
     await transition(store, to: .idle) { store.end(returnToPicker: false) }
+  }
+
+  func testCancellingSignInForTheOnlyAccountReturnsToThePicker() async throws {
+    let client = VoiceClientDouble()
+    client.savedSession = false
+    client.signInURL = try XCTUnwrap(URL(string: "https://example.invalid/sign-in"))
+    let store = OpenClawVoiceStore(client: client, systemCall: VoiceSystemDouble())
+    await transition(store, to: .signingIn) { store.signIn(to: BruceVoiceServer.legacyID) }
+
+    store.cancelAccountSignIn()
+
+    XCTAssertEqual(store.phase, .choosing)
+    XCTAssertNil(store.browser)
+    XCTAssertNil(store.signingInAccount)
   }
 
   private func transition(

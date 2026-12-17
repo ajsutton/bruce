@@ -7,7 +7,11 @@
   final class BruceVoiceRuntime {
     static let shared = BruceVoiceRuntime()
     let store = OpenClawVoiceStore(publishAgentRoster: { agents in
-      let roster = agents.map { AgentCallWidgetRoster.Agent(id: $0.id, name: $0.displayName) }
+      let roster = agents.map { agent in
+        AgentCallWidgetRoster.Agent(
+          id: agent.id, name: agent.displayName, serverID: agent.serverID,
+          serverName: agent.serverName(among: agents))
+      }
       if AgentCallWidgetRoster.publish(roster) {
         WidgetCenter.shared.reloadTimelines(ofKind: AgentCallWidgetRoute.kind)
       }

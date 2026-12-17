@@ -17,18 +17,17 @@ final class OpenClawLogoutTests: XCTestCase {
     await prepare(store)
     await transition(store, to: .connected) { store.start(self.agent) }
 
-    try await store.logOut()
+    try await store.signOut(of: BruceVoiceServer.legacyID)
 
     XCTAssertTrue(audio.isClosed)
     XCTAssertFalse(store.hasCall)
     XCTAssertTrue(store.agents.isEmpty)
     XCTAssertNil(store.agent)
     XCTAssertNil(store.browser)
-    XCTAssertEqual(store.phase, .idle)
+    XCTAssertEqual(store.accounts.first?.status, .signedOut)
     XCTAssertEqual(client.logoutCount, 1)
-    client.roster = []
     await prepare(store)
-    XCTAssertEqual(client.rosterCount, 2)
+    XCTAssertEqual(client.rosterCount, 1)
     XCTAssertTrue(store.agents.isEmpty)
     await transition(store, to: .idle) { store.end(returnToPicker: false) }
   }
@@ -38,13 +37,13 @@ final class OpenClawLogoutTests: XCTestCase {
     client.signInURL = try XCTUnwrap(URL(string: "https://example.invalid/login"))
     client.roster = [agent]
     let store = OpenClawVoiceStore(client: client, systemCall: VoiceSystemDouble())
-    await transition(store, to: .signingIn) { store.prepare() }
+    await transition(store, to: .signingIn) { store.signIn(to: BruceVoiceServer.legacyID) }
     let browser = try XCTUnwrap(store.browser)
 
-    try await store.logOut()
+    try await store.signOut(of: BruceVoiceServer.legacyID)
     store.continueSignIn(browserID: browser.id)
 
-    XCTAssertEqual(store.phase, .idle)
+    XCTAssertEqual(store.accounts.first?.status, .signedOut)
     XCTAssertNil(store.browser)
     XCTAssertTrue(store.agents.isEmpty)
     XCTAssertEqual(client.logoutCount, 1)
@@ -59,7 +58,7 @@ final class OpenClawLogoutTests: XCTestCase {
     let store = OpenClawVoiceStore(client: client, systemCall: VoiceSystemDouble())
     store.prepare()
     await fulfillment(of: [started], timeout: 3)
-    let logout = Task { try await store.logOut() }
+    let logout = Task { try await store.signOut(of: BruceVoiceServer.legacyID) }
     defer { logout.cancel() }
     await waitForLogout(store)
 
@@ -68,7 +67,7 @@ final class OpenClawLogoutTests: XCTestCase {
     try await logout.value
 
     XCTAssertTrue(store.agents.isEmpty)
-    XCTAssertEqual(store.phase, .idle)
+    XCTAssertEqual(store.accounts.first?.status, .signedOut)
     XCTAssertEqual(client.logoutCount, 1)
   }
 
@@ -78,9 +77,12 @@ final class OpenClawLogoutTests: XCTestCase {
     client.blocksClose = true
     let closing = expectation(description: "Client closing")
     client.onClose = { closing.fulfill() }
-    let store = OpenClawVoiceStore(client: client, systemCall: VoiceSystemDouble())
+    let store = OpenClawVoiceStore(
+      client: client, systemCall: VoiceSystemDouble(), makeAudio: { VoiceAudioDouble() })
+    client.roster = [agent]
     await prepare(store)
-    let logout = Task { try await store.logOut() }
+    await transition(store, to: .connected) { store.start(self.agent) }
+    let logout = Task { try await store.signOut(of: BruceVoiceServer.legacyID) }
     defer { logout.cancel() }
     await fulfillment(of: [closing], timeout: 3)
 
@@ -93,7 +95,7 @@ final class OpenClawLogoutTests: XCTestCase {
     XCTAssertEqual(store.phase, .idle)
     XCTAssertEqual(client.rosterCount, 1)
     XCTAssertEqual(client.logoutCount, 1)
-    XCTAssertFalse(store.isLoggingOut)
+    XCTAssertFalse(store.accounts.contains { $0.status == .signingOut })
   }
 
   func testLogoutDuringHangupDoesNotReturnToTheVisiblePicker() async throws {
@@ -109,14 +111,14 @@ final class OpenClawLogoutTests: XCTestCase {
     await transition(store, to: .connected) { store.start(self.agent) }
     store.end()
     await fulfillment(of: [closing], timeout: 3)
-    let logout = Task { try await store.logOut() }
+    let logout = Task { try await store.signOut(of: BruceVoiceServer.legacyID) }
     defer { logout.cancel() }
     await waitForLogout(store)
 
     client.finishClose?()
     try await logout.value
 
-    XCTAssertEqual(store.phase, .idle)
+    XCTAssertEqual(store.accounts.first?.status, .signedOut)
     XCTAssertEqual(client.logoutCount, 1)
     XCTAssertEqual(client.rosterCount, 1)
     XCTAssertTrue(store.agents.isEmpty)
@@ -128,7 +130,11 @@ final class OpenClawLogoutTests: XCTestCase {
     client.failsLogout = true
     let closing = expectation(description: "Client closing for logout")
     client.onClose = { closing.fulfill() }
-    let store = OpenClawVoiceStore(client: client, systemCall: VoiceSystemDouble())
+    client.roster = [agent]
+    let store = OpenClawVoiceStore(
+      client: client, systemCall: VoiceSystemDouble(), makeAudio: { VoiceAudioDouble() })
+    await prepare(store)
+    await transition(store, to: .connected) { store.start(self.agent) }
     var completionCount = 0
     let first = Task {
       defer { completionCount += 1 }
@@ -158,7 +164,7 @@ final class OpenClawLogoutTests: XCTestCase {
 
   private func logoutRejectsCredentialFailure(_ store: OpenClawVoiceStore) async -> Bool {
     do {
-      try await store.logOut()
+      try await store.signOut(of: BruceVoiceServer.legacyID)
       return false
     } catch CloudflareAccessError.storageFailed {
       return true
@@ -174,13 +180,13 @@ final class OpenClawLogoutTests: XCTestCase {
     let store = OpenClawVoiceStore(client: client, systemCall: VoiceSystemDouble())
 
     do {
-      try await store.logOut()
+      try await store.signOut(of: BruceVoiceServer.legacyID)
       XCTFail("Credential deletion failure must reach the settings screen.")
     } catch CloudflareAccessError.storageFailed {
     }
-    XCTAssertFalse(store.isLoggingOut)
+    XCTAssertFalse(store.accounts.contains { $0.status == .signingOut })
     client.failsLogout = false
-    try await store.logOut()
+    try await store.signOut(of: BruceVoiceServer.legacyID)
 
     XCTAssertEqual(client.logoutCount, 2)
     XCTAssertEqual(store.phase, .idle)
@@ -192,7 +198,9 @@ final class OpenClawLogoutTests: XCTestCase {
 
   private func waitForLogout(_ store: OpenClawVoiceStore) async {
     let started = expectation(description: "Logout started")
-    let subscription = store.$isLoggingOut.first(where: { $0 }).sink { _ in started.fulfill() }
+    let subscription = store.$accounts.first(where: {
+      $0.contains { $0.status == .signingOut }
+    }).sink { _ in started.fulfill() }
     await fulfillment(of: [started], timeout: 3)
     withExtendedLifetime(subscription) {}
   }

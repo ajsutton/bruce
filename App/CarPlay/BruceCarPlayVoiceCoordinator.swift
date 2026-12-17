@@ -24,7 +24,7 @@
     private var isVisible = false
     private var isPresenting = false
     private var needsRender = false
-    private var selectedAgentID: String?
+    private var selectedAgentKey: OpenClawAgent.Key?
     private var needsMicrophoneSetup = false
     private let logger = Logger(subsystem: "net.symphonious.bruce", category: "CarPlayVoice")
 
@@ -100,7 +100,12 @@
     }
 
     private var state: BruceCarPlayVoiceState {
-      let selected = store.agents.first { $0.id == selectedAgentID } ?? store.agents.first
+      let selected =
+        if let selectedAgentKey {
+          store.agents.first { $0.key == selectedAgentKey }
+        } else {
+          store.agents.first
+        }
       return BruceCarPlayVoiceState(
         phase: store.phase, agents: store.agents,
         agent: store.hasCall || store.phase == .ending ? store.agent : selected,
@@ -124,11 +129,11 @@
       render()
     }
 
-    func callAgentFromWidget(id: String) {
+    func callAgentFromWidget(id: String, serverID: String? = nil) {
       guard isConnected, !store.hasCall else { return }
-      selectedAgentID = id
+      selectedAgentKey = OpenClawAgent.Key(agentID: id, serverID: serverID)
       needsMicrophoneSetup = !hasMicrophonePermission()
-      if !needsMicrophoneSetup { store.callAgent(id: id) }
+      if !needsMicrophoneSetup { store.callAgent(id: id, serverID: serverID) }
       render()
     }
 
@@ -149,7 +154,7 @@
     private func render() {
       guard isConnected, isVisible, let interfaceController else { return }
       if hasMicrophonePermission() { needsMicrophoneSetup = false }
-      if store.hasCall { selectedAgentID = store.agent?.id }
+      if store.hasCall { selectedAgentKey = store.agent?.key }
       loadAvatars()
       if isPresenting {
         needsRender = true
@@ -160,9 +165,9 @@
       if state.showsAgentList {
         let select: @MainActor @Sendable (OpenClawAgent) -> Void = { [weak self] agent in
           guard let self, self.store.phase == .choosing,
-            self.store.agents.contains(where: { $0.id == agent.id })
+            self.store.agents.contains(where: { $0.key == agent.key })
           else { return }
-          self.selectedAgentID = agent.id
+          self.selectedAgentKey = agent.key
           self.handle(.start)
         }
         template = BruceCarPlayVoiceTemplates.agents(

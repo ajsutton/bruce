@@ -3,6 +3,7 @@ import Foundation
 @MainActor
 protocol OpenClawVoiceServing: AnyObject {
   var onDisconnect: (() -> Void)? { get set }
+  func hasSavedSession() throws -> Bool
   func agents(signIn: @escaping @MainActor (URL, Bool) async throws -> Void) async throws
     -> [OpenClawAgent]
   func connect(signIn: @escaping @MainActor (URL, Bool) async throws -> Void) async throws
@@ -12,14 +13,19 @@ protocol OpenClawVoiceServing: AnyObject {
   func logOut() throws
 }
 
+extension OpenClawVoiceServing {
+  func hasSavedSession() throws -> Bool { true }
+}
+
 @MainActor
 final class OpenClawVoiceClient: OpenClawVoiceServing {
   private let gateway = OpenClawGateway()
-  private let credentials = OpenClawCredentialStore()
+  private let authentication: BruceVoiceAccess
   private var access: CloudflareAccessSession?
   private let talk: OpenClawTalkTransaction
 
-  init() {
+  init(server: BruceVoiceServer) {
+    authentication = BruceVoiceAccess(server: server)
     talk = OpenClawTalkTransaction(gateway: gateway)
     gateway.onTalkEvent = { [weak self] event in
       guard let self, self.talk.closes(event) else { return }
@@ -34,21 +40,24 @@ final class OpenClawVoiceClient: OpenClawVoiceServing {
   func agents(signIn: @escaping @MainActor (URL, Bool) async throws -> Void) async throws
     -> [OpenClawAgent]
   {
-    try await connect(signIn: signIn)
-    defer { gateway.close() }
+    let access = try await authentication.session(signIn: signIn)
+    let rosterGateway = OpenClawGateway()
+    defer { rosterGateway.close() }
+    try await rosterGateway.connect(
+      access: access, identity: OpenClawDeviceIdentity(credentials: authentication.credentials))
     struct Roster: Decodable { let agents: [OpenClawAgent] }
-    return try await gateway.call("agents.list").decode(Roster.self).agents
+    return try await rosterGateway.call("agents.list").decode(Roster.self).agents
   }
 
   func connect(signIn: @escaping @MainActor (URL, Bool) async throws -> Void) async throws {
     if let access {
       do { try access.validate() } catch { self.access = nil }
     }
-    if access == nil { access = try await authenticate(signIn: signIn) }
+    if access == nil { access = try await authentication.session(signIn: signIn) }
     guard let access else { throw OpenClawVoiceError.signInRequired }
     do {
       try await gateway.connect(
-        access: access, identity: OpenClawDeviceIdentity(credentials: credentials))
+        access: access, identity: OpenClawDeviceIdentity(credentials: authentication.credentials))
       try await talk.reconcile()
     } catch {
       if !Task.isCancelled, !(error is CancellationError) { self.access = nil }
@@ -70,43 +79,18 @@ final class OpenClawVoiceClient: OpenClawVoiceServing {
   func connected() { talk.connected() }
 
   func close() async throws {
-    defer { gateway.close() }
+    defer {
+      gateway.close()
+      access = nil
+    }
     try await talk.close()
   }
+
+  func hasSavedSession() throws -> Bool { try authentication.hasSavedSession() }
 
   func logOut() throws {
     access = nil
     gateway.close()
-    try credentials.delete("access-session")
-  }
-
-  private func authenticate(
-    signIn: @escaping @MainActor (URL, Bool) async throws -> Void
-  ) async throws -> CloudflareAccessSession {
-    guard let url = URL(string: "https://bruce.thesuttons.name") else {
-      throw CloudflareAccessError.invalidGateway
-    }
-    var saved: CloudflareAccessSession?
-    if let data = try credentials.load("access-session") {
-      do {
-        let value = try JSONDecoder().decode(CloudflareAccessSession.self, from: data)
-        try value.validate()
-        if value.origin == (try CloudflareAccessOrigin(url)) { saved = value }
-      } catch { saved = nil }
-    }
-    let client = CloudflareAccessClient()
-    if let application = try await client.discover(gatewayURL: url, session: saved) {
-      try await signIn(application.origin.url, true)
-      let session = try await CloudflareAccessTransfer(client: client).signIn(
-        application: application
-      ) { url in
-        try await signIn(url, false)
-      }
-      try Task.checkCancellation()
-      try credentials.save(JSONEncoder().encode(session), account: "access-session")
-      return session
-    }
-    guard let saved else { throw OpenClawVoiceError.signInRequired }
-    return saved
+    try authentication.logOut()
   }
 }

@@ -16,11 +16,20 @@ final class BrucePanelNavigationUITests: XCTestCase {
     try await super.tearDown()
   }
 
-  func testStatusPillOpensExistingManagementAndOpenClawLogoutPreservesHomeAssistant() {
+  func testVoiceAccountSignOutPreservesHomeAssistant() {
     screen.launch()
 
+    screen.openVoiceAccounts()
+    screen.signOutOfVoice()
+    screen.selectClimate()
     screen.openConnectionManagement()
-    screen.logOutOpenClaw()
+  }
+
+  func testAddingACustomVoiceServerOffersItsOwnSignIn() {
+    screen.launch()
+
+    screen.openVoiceAccounts()
+    screen.addVoiceServer()
   }
 
   func testSelectingNonadjacentTabsShowsTheirPanels() {

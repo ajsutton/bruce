@@ -153,15 +153,7 @@ struct CloudflareAccessClient: Sendable {
 
   static func send(_ request: URLRequest, maximumBytes: Int) async throws -> (Data, HTTPURLResponse)
   {
-    let configuration = URLSessionConfiguration.ephemeral
-    configuration.httpCookieStorage = nil
-    configuration.urlCredentialStorage = nil
-    configuration.urlCache = nil
-    configuration.httpShouldSetCookies = false
-    configuration.timeoutIntervalForRequest = 15
-    configuration.timeoutIntervalForResource = max(30, request.timeoutInterval)
-    let session = URLSession(
-      configuration: configuration, delegate: NoRedirects(), delegateQueue: nil)
+    let session = Self.session(resourceTimeout: max(30, request.timeoutInterval))
     defer { session.invalidateAndCancel() }
     do {
       let (bytes, response) = try await session.bytes(for: request)
@@ -180,6 +172,18 @@ struct CloudflareAccessClient: Sendable {
       if Task.isCancelled { throw CancellationError() }
       throw CloudflareAccessError.connectionFailed
     }
+  }
+
+  static func session(resourceTimeout: TimeInterval) -> URLSession {
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.httpCookieStorage = nil
+    configuration.urlCredentialStorage = nil
+    configuration.urlCache = nil
+    configuration.httpShouldSetCookies = false
+    configuration.timeoutIntervalForRequest = 15
+    configuration.timeoutIntervalForResource = resourceTimeout
+    return URLSession(
+      configuration: configuration, delegate: NoRedirects(), delegateQueue: nil)
   }
 }
 

@@ -1,17 +1,38 @@
 import Foundation
 
-struct OpenClawAgent: Decodable, Identifiable, Equatable, Sendable {
+struct OpenClawAgent: Decodable, Equatable, Sendable {
   struct Identity: Decodable, Equatable, Sendable {
     var name: String?
     var avatarUrl: String?
     var emoji: String?
   }
 
+  struct Key: Hashable, Sendable {
+    let agentID: String
+    var serverID: String?
+
+    var accountID: String { serverID ?? BruceVoiceServer.legacyID }
+  }
+
+  private enum CodingKeys: String, CodingKey { case id, name, identity }
+
   let id: String
+  var serverID: String?
+  var key: Key { Key(agentID: id, serverID: serverID) }
   var name: String?
   var identity: Identity?
 
   var displayName: String { name ?? identity?.name ?? id }
+
+  func serverName(among agents: [Self]) -> String? {
+    guard
+      agents.contains(where: {
+        $0.key.accountID != key.accountID
+          && $0.displayName.localizedCaseInsensitiveCompare(displayName) == .orderedSame
+      })
+    else { return nil }
+    return BruceVoiceServer(address: key.accountID, kind: .gateway)?.name
+  }
 
   var embeddedAvatar: Data? {
     guard let value = identity?.avatarUrl,

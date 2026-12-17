@@ -2,6 +2,8 @@ import Foundation
 import Security
 
 struct OpenClawCredentialStore {
+  var serverID: String?
+
   func load(_ account: String) throws -> Data? {
     var query = query(account)
     query[kSecReturnData as String] = true
@@ -37,10 +39,15 @@ struct OpenClawCredentialStore {
     }
   }
 
+  private var service: String {
+    guard let serverID else { return "net.symphonious.bruce.openclaw" }
+    return "net.symphonious.bruce.voice." + serverID
+  }
+
   private func query(_ account: String) -> [String: Any] {
     [
       kSecClass as String: kSecClassGenericPassword,
-      kSecAttrService as String: "net.symphonious.bruce.openclaw",
+      kSecAttrService as String: service,
       kSecAttrAccount as String: account,
     ]
   }

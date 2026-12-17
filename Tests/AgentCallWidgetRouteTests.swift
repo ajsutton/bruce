@@ -41,6 +41,25 @@
         AgentCallWidgetRoute.destination(in: [link], roster: roster), .call(agentID: agent.id))
     }
 
+    func testMatchingAgentIDsUseTheServerOnTheIssuedLink() throws {
+      let roster = AgentCallWidgetRoster(agents: [
+        .init(id: "house", name: "House"),
+        .init(id: "house", name: "House", serverID: "https://gateway.example"),
+      ])
+      let legacy = try XCTUnwrap(
+        AgentCallWidgetRoute.callURL(agentID: "house", ticket: roster.ticket))
+      let gateway = try XCTUnwrap(
+        AgentCallWidgetRoute.callURL(
+          agentID: "house", serverID: "https://gateway.example", ticket: roster.ticket))
+
+      XCTAssertEqual(
+        AgentCallWidgetRoute.destination(in: [legacy], roster: roster),
+        .call(agentID: "house"))
+      XCTAssertEqual(
+        AgentCallWidgetRoute.destination(in: [gateway], roster: roster),
+        .call(agentID: "house", serverID: "https://gateway.example"))
+    }
+
     func testLinksWithUnknownTicketsOrAgentsCannotStartACall() throws {
       let roster = AgentCallWidgetRoster(agents: [.init(id: "family", name: "Family")])
       let unknownTicket = try XCTUnwrap(

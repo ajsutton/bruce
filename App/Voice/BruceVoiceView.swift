@@ -6,6 +6,7 @@ struct BruceVoiceView: View {
   var isEmbedded = false
   @Environment(\.colorScheme) private var colorScheme
   @State private var showsProgress = false
+  @State private var showsAccounts = false
   @Environment(\.openURL) private var openURL
   @Environment(\.dismiss) private var dismiss
 
@@ -20,8 +21,17 @@ struct BruceVoiceView: View {
           }
         }
         .navigationTitle(isEmbedded ? AppCopy(mode: mode).voiceTab : copy.title)
+        .navigationDestination(isPresented: $showsAccounts) {
+          BruceVoiceAccountsView(store: store, mode: mode)
+        }
         .toolbar {
-          if store.phase == .choosing {
+          if !store.hasCall, store.phase != .ending {
+            ToolbarItem(placement: .primaryAction) {
+              Button(copy.accounts, systemImage: "person.crop.circle") { showsAccounts = true }
+                .accessibilityIdentifier(BruceAccessibilityIdentifier.voiceAccounts)
+            }
+          }
+          if store.phase == .choosing, !store.agents.isEmpty {
             ToolbarItem(placement: .primaryAction) {
               Button(
                 copy.refreshAgents, systemImage: "arrow.clockwise", action: store.refreshAgents)
@@ -52,7 +62,9 @@ struct BruceVoiceView: View {
     #if os(macOS)
       .frame(minWidth: 360, idealWidth: 420, minHeight: 380, idealHeight: 480)
       .onChange(of: store.browser?.id, initial: true) {
-        if let browser = store.browser { NSWorkspace.shared.open(browser.url) }
+        if let browser = store.browser, store.claimBrowserLaunch(id: browser.id) {
+          NSWorkspace.shared.open(browser.url)
+        }
       }
     #else
       .sheet(item: $store.browser, onDismiss: store.browserDismissed) { browser in
@@ -66,9 +78,11 @@ struct BruceVoiceView: View {
     switch store.phase {
     case .choosing:
       if store.agents.isEmpty {
-        ContentUnavailableView(copy.empty, systemImage: "person.crop.circle")
+        BruceVoiceEmptyView(store: store, mode: mode) { showsAccounts = true }
       } else {
-        OpenClawAgentPickerView(agents: store.agents, mode: mode, select: store.start)
+        OpenClawAgentPickerView(
+          agents: store.agents, mode: mode, serverName: { $0.serverName(among: store.agents) },
+          select: store.start)
       }
     case .connecting, .connected:
       if let agent = store.agent {
@@ -82,6 +96,9 @@ struct BruceVoiceView: View {
         Image(systemName: "person.crop.circle.badge.checkmark").font(.largeTitle)
         Text(copy.signIn).font(.title2)
         Text(copy.signInDescription).multilineTextAlignment(.center)
+        if store.signingInAccount != nil {
+          Button(copy.cancelSignIn, role: .cancel, action: store.cancelAccountSignIn)
+        }
         #if os(macOS)
           if let browser = store.browser, browser.isWebsite {
             Button(copy.continueSignIn) {
@@ -103,9 +120,8 @@ struct BruceVoiceView: View {
       } actions: {
         if store.problem == .microphone {
           Button(copy.openSettings, action: openMicrophoneSettings).buttonStyle(.borderedProminent)
-        } else {
-          Button(copy.retry, action: store.prepare).buttonStyle(.borderedProminent)
         }
+        Button(copy.chooseAgent, action: store.prepare)
       }
     case .idle:
       Button(action: store.prepare) {

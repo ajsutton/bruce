@@ -5,6 +5,7 @@ import Foundation
 @MainActor
 final class VoiceClientDouble: OpenClawVoiceServing {
   var onDisconnect: (() -> Void)?
+  var savedSession = true
   var roster: [OpenClawAgent] = []
   var startedAgents: [String] = []
   var logoutCount = 0
@@ -21,6 +22,8 @@ final class VoiceClientDouble: OpenClawVoiceServing {
   var connectCount = 0
   var connectSignInURL: URL?
   var signInURL: URL?
+
+  func hasSavedSession() throws -> Bool { savedSession }
 
   func agents(signIn: @escaping @MainActor (URL, Bool) async throws -> Void) async throws
     -> [OpenClawAgent]

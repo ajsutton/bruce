@@ -3,6 +3,7 @@ import SwiftUI
 struct OpenClawAgentPickerView: View {
   let agents: [OpenClawAgent]
   let mode: BruceMode
+  var serverName: (OpenClawAgent) -> String? = { _ in nil }
   let select: (OpenClawAgent) -> Void
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -10,15 +11,20 @@ struct OpenClawAgentPickerView: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 16) {
         Text(VoiceCopy(mode: mode).chooseAgent).font(.headline)
-        ForEach(agents) { agent in
+        ForEach(agents, id: \.key) { agent in
           Button {
             select(agent)
           } label: {
             HStack(spacing: 16) {
               OpenClawAgentAvatar(agent: agent)
-              Text(agent.displayName).font(.headline).foregroundStyle(.primary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+              VStack(alignment: .leading) {
+                Text(agent.displayName).font(.headline).foregroundStyle(.primary)
+                if let name = serverName(agent) {
+                  Text(name).font(.caption).foregroundStyle(.secondary)
+                }
+              }
+              .fixedSize(horizontal: false, vertical: true)
+              .frame(maxWidth: .infinity, alignment: .leading)
               if !dynamicTypeSize.isAccessibilitySize { Image(systemName: "phone.fill") }
             }
             .padding(12)

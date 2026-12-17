@@ -17,14 +17,15 @@ final class OpenClawVoiceStore: ObservableObject {
 
   enum Problem { case connection, microphone, signIn, unavailable }
 
-  @Published private(set) var isLoggingOut = false
+  @Published private(set) var accounts: [BruceVoiceAccount] = []
   @Published private(set) var phase = Phase.idle
   @Published private(set) var agents: [OpenClawAgent] = []
   @Published private(set) var agent: OpenClawAgent?
   @Published private(set) var isMuted = false
   @Published private(set) var problem: Problem?
   @Published var browser: Browser?
-  private let client: any OpenClawVoiceServing
+  private let directory: BruceVoiceDirectory
+  private var callClient: (any OpenClawVoiceServing)?
   private let systemCall: any OpenClawSystemCalling
   private let waitForConnectionTimeout: @MainActor (Duration) async throws -> Void
   private let makeAudio: () -> any OpenClawAudioCalling
@@ -33,17 +34,17 @@ final class OpenClawVoiceStore: ObservableObject {
   private var pickerPresenters: Set<UUID> = []
   private var audio: (any OpenClawAudioCalling)?
   private var task: Task<Void, Never>?
-  private var logoutTask: Task<Void, any Error>?
+  private var logoutTasks: [String: Task<Void, any Error>] = [:]
   private var connectionDeadline: Task<Void, Never>?
   private var browserWaiter: CheckedContinuation<Void, any Error>?
   private var generation = UUID()
   private var returnsToPicker = false
-  private var hasLoadedAgents = false
-  private var pendingAgentID: String?
+  private var pendingAgent: OpenClawAgent.Key?
+  private(set) var signingInAccount: String?
   private let logger = Logger(subsystem: "net.symphonious.bruce", category: "Voice")
 
   init(
-    client: any OpenClawVoiceServing = OpenClawVoiceClient(),
+    directory: BruceVoiceDirectory,
     systemCall: any OpenClawSystemCalling = OpenClawSystemCall(),
     makeAudio: @escaping () -> any OpenClawAudioCalling = { OpenClawAudioCall() },
     waitForConnectionTimeout: @escaping @MainActor (Duration) async throws -> Void = {
@@ -52,15 +53,18 @@ final class OpenClawVoiceStore: ObservableObject {
     publishAgentRoster: @escaping ([OpenClawAgent]) -> Void = { _ in }
   ) {
     self.systemCall = systemCall
-    self.client = client
+    self.directory = directory
     self.makeAudio = makeAudio
     self.waitForConnectionTimeout = waitForConnectionTimeout
     self.publishAgentRoster = publishAgentRoster
     systemCall.onEnd = { [weak self] in self?.end() }
     systemCall.onMute = { [weak self] muted in self?.applyMuted(muted) }
     systemCall.onFailure = { [weak self] in self?.fail(OpenClawVoiceError.disconnected) }
-    client.onDisconnect = { [weak self] in self?.fail(OpenClawVoiceError.disconnected) }
+    accounts = directory.accounts
+    directory.onChange = { [weak self] in self?.rosterChanged() }
   }
+
+  var hasAccountStorageError: Bool { directory.hasStorageError }
 
   var hasCall: Bool { phase == .connecting || phase == .connected }
 
@@ -73,7 +77,7 @@ final class OpenClawVoiceStore: ObservableObject {
 
   func presentPicker(id: UUID) {
     pickerPresenters.insert(id)
-    if phase == .ending, problem == nil, !isLoggingOut { returnsToPicker = true }
+    if phase == .ending { prepare() }
   }
 
   /// Returns true when the final picker has left, including repeated teardown callbacks.
@@ -84,38 +88,26 @@ final class OpenClawVoiceStore: ObservableObject {
   }
 
   func start(_ agent: OpenClawAgent) {
-    guard phase == .choosing, agents.contains(where: { $0.id == agent.id }) else { return }
+    guard phase == .choosing, let agent = agents.first(where: { $0.key == agent.key }),
+      let client = directory.client(for: agent.key.accountID)
+    else { return }
+    pendingAgent = nil
+    cancelAccountSignIn()
     self.agent = agent
+    callClient = client
+    let generation = generation
+    client.onDisconnect = { [weak self] in
+      guard let self, self.generation == generation else { return }
+      self.fail(OpenClawVoiceError.disconnected)
+    }
     isMuted = false
     phase = .connecting
     let audio = makeAudio()
     self.audio = audio
-    let generation = generation
-    var didConnect = false
-    audio.onConnectionChange = { [weak self] state in
-      guard let self, self.generation == generation, self.hasCall else { return }
-      switch state {
-      case .connected:
-        self.connectionDeadline?.cancel()
-        if !didConnect {
-          didConnect = true
-          self.client.connected()
-          self.systemCall.connected()
-        }
-        self.phase = .connected
-      case .disconnected:
-        self.phase = .connecting
-        self.setConnectionDeadline(seconds: 10)
-      case .failed:
-        self.fail(OpenClawVoiceError.disconnected)
-      }
-    }
+    observeAudio(audio, client: client, generation: generation)
     task = Task { [weak self, client, systemCall] in
       do {
-        try await client.connect { [weak self] url, website in
-          guard let self, self.generation == generation else { throw CancellationError() }
-          try await self.signIn(url: url, website: website)
-        }
+        try await client.connect { _, _ in throw OpenClawVoiceError.signInRequired }
         try Task.checkCancellation()
         guard let self, self.generation == generation else { return }
         self.phase = .connecting
@@ -130,6 +122,30 @@ final class OpenClawVoiceStore: ObservableObject {
       } catch {
         guard !Task.isCancelled, self?.generation == generation else { return }
         self?.fail(error)
+      }
+    }
+  }
+
+  private func observeAudio(
+    _ audio: any OpenClawAudioCalling, client: any OpenClawVoiceServing, generation: UUID
+  ) {
+    var didConnect = false
+    audio.onConnectionChange = { [weak self] state in
+      guard let self, self.generation == generation, self.hasCall else { return }
+      switch state {
+      case .connected:
+        self.connectionDeadline?.cancel()
+        if !didConnect {
+          didConnect = true
+          client.connected()
+          self.systemCall.connected()
+        }
+        self.phase = .connected
+      case .disconnected:
+        self.phase = .connecting
+        self.setConnectionDeadline(seconds: 10)
+      case .failed:
+        self.fail(OpenClawVoiceError.disconnected)
       }
     }
   }
@@ -168,16 +184,17 @@ final class OpenClawVoiceStore: ObservableObject {
   }
 
   func browserDismissed() {
+    if browser != nil { return }
     if let waiter = browserWaiter {
       browserWaiter = nil
       waiter.resume()
-    } else if phase == .signingIn {
-      end()
+    } else {
+      cancelAccountSignIn()
     }
   }
 
   private func signIn(url: URL, website: Bool) async throws {
-    phase = .signingIn
+    if agents.isEmpty { phase = .signingIn }
     browser = Browser(url: url, isWebsite: website)
     if website {
       try await withCheckedThrowingContinuation { browserWaiter = $0 }
@@ -186,25 +203,25 @@ final class OpenClawVoiceStore: ObservableObject {
   }
 
   private func fail(_ error: any Error) {
-    guard !isLoggingOut else { return }
+    guard phase != .ending else { return }
     logger.error("Voice connection failed: \(String(describing: error), privacy: .private)")
     let problem: Problem
     switch error {
     case OpenClawVoiceError.microphoneDenied: problem = .microphone
-    case is CloudflareAccessError, OpenClawVoiceError.signInRequired: problem = .signIn
+    case CloudflareAccessError.invalidSession, OpenClawVoiceError.signInRequired:
+      problem = .signIn
     case OpenClawVoiceError.unavailable: problem = .unavailable
     default: problem = .connection
+    }
+    if let id = agent?.key.accountID, problem != .microphone {
+      directory.markCallFailure(id, status: problem == .signIn ? .signInRequired : .unavailable)
     }
     stop(problem: problem)
   }
 
   private func stop(problem: Problem?, returnToPicker: Bool = false) {
     guard phase != .ending else { return }
-    if problem != nil {
-      hasLoadedAgents = false
-      publishAgentRoster([])
-    }
-    pendingAgentID = nil
+    pendingAgent = nil
     returnsToPicker = returnToPicker
     generation = UUID()
     phase = .ending
@@ -213,22 +230,27 @@ final class OpenClawVoiceStore: ObservableObject {
     connectionDeadline = nil
     let previous = task
     previous?.cancel()
-    browserWaiter?.resume(throwing: CancellationError())
-    browserWaiter = nil
-    browser = nil
+    let client = callClient
+    client?.onDisconnect = nil
+    callClient = nil
+    let rosterTasks = client == nil ? directory.cancelAll() : []
+    signingInAccount = nil
+    clearBrowser()
     systemCall.end(failed: problem != nil)
     audio?.close()
     audio = nil
     isMuted = false
     task = Task { [weak self, client] in
       await previous?.value
-      do { try await client.close() } catch {
+      for task in rosterTasks { await task.value }
+      do { try await client?.close() } catch {
         self?.logger.error("Voice close failed: \(String(describing: error), privacy: .private)")
       }
       guard let self else { return }
       self.task = nil
+      if problem == nil { self.agent = nil }
       self.phase = problem == nil ? .idle : .failed
-      if self.pendingAgentID != nil {
+      if self.pendingAgent != nil {
         self.prepare()
         return
       }
@@ -239,101 +261,140 @@ final class OpenClawVoiceStore: ObservableObject {
   }
 }
 
-@MainActor
 extension OpenClawVoiceStore {
   func prepare() {
-    guard !isLoggingOut else { return }
     if phase == .ending {
-      if problem == nil { returnsToPicker = true }
+      let signingOut = accounts.contains {
+        $0.id == agent?.key.accountID && $0.status == .signingOut
+      }
+      if problem == nil, !signingOut { returnsToPicker = true }
       return
     }
     guard phase == .idle || phase == .failed else { return }
     problem = nil
     agent = nil
-    if hasLoadedAgents {
-      chooseAgent()
-      return
-    }
-    agents = []
     phase = .loading
-    let generation = generation
-    task = Task { [weak self, client] in
-      do {
-        let agents = try await client.agents { [weak self] url, website in
-          guard let self, self.generation == generation else { throw CancellationError() }
-          try await self.signIn(url: url, website: website)
-        }
-        try Task.checkCancellation()
-        guard let self, self.generation == generation else { return }
-        self.browser = nil
-        self.agents = agents
-        self.hasLoadedAgents = true
-        self.publishAgentRoster(agents)
-        self.task = nil
-        self.chooseAgent()
-      } catch {
-        guard !Task.isCancelled, self?.generation == generation else { return }
-        self?.fail(error)
-      }
-    }
+    directory.prepare()
+    rosterChanged()
   }
 
   func refreshAgents() {
     guard phase == .choosing else { return }
-    hasLoadedAgents = false
-    phase = .idle
-    prepare()
+    directory.prepare(force: true)
+    rosterChanged()
   }
 
-  func callAgent(id: String) {
-    guard !isLoggingOut, pendingAgentID == nil else { return }
-    switch phase {
-    case .choosing:
-      if let agent = agents.first(where: { $0.id == id }) { start(agent) }
-    case .idle, .failed, .loading:
-      pendingAgentID = id
+  func callAgent(id: String, serverID: String? = nil) {
+    let key = OpenClawAgent.Key(agentID: id, serverID: serverID)
+    guard pendingAgent == nil, !hasCall,
+      phase != .signingIn || agent == nil
+    else { return }
+    pendingAgent = key
+    if phase == .idle || phase == .failed {
       prepare()
-    case .signingIn where agent == nil, .ending:
-      pendingAgentID = id
-    case .signingIn, .connecting, .connected:
-      break
+    } else if phase != .ending {
+      rosterChanged()
     }
   }
 
-  private func chooseAgent() {
-    let id = pendingAgentID
-    pendingAgentID = nil
-    phase = .choosing
-    if let id, let agent = agents.first(where: { $0.id == id }) { start(agent) }
+  func signIn(to id: String) {
+    guard signingInAccount == nil, callClient == nil, phase != .ending else { return }
+    if phase == .idle || phase == .failed {
+      problem = nil
+      agent = nil
+      phase = .loading
+    }
+    signingInAccount = id
+    directory.load(id) { [weak self] url, website in
+      guard let self, self.signingInAccount == id else { throw CancellationError() }
+      try await self.signIn(url: url, website: website)
+    }
+    directory.prepare()
+    rosterChanged()
   }
-}
 
-@MainActor
-extension OpenClawVoiceStore {
-  func logOut() async throws {
-    if let logoutTask { return try await logoutTask.value }
-    isLoggingOut = true
-    let operation = Task { try await completeLogout() }
-    logoutTask = operation
+  func cancelAccountSignIn() {
+    guard let id = signingInAccount else { return }
+    signingInAccount = nil
+    clearBrowser()
+    if phase == .signingIn { phase = .loading }
+    _ = directory.cancel(id)
+  }
+
+  func addServer(_ server: BruceVoiceServer) throws {
+    try directory.add(server)
+  }
+
+  func retryAccount(_ id: String) {
+    directory.load(id)
+  }
+
+  func signOut(of id: String, removingServer: Bool = false) async throws {
+    if let task = logoutTasks[id] { return try await task.value }
+    guard let client = directory.client(for: id) else { return }
+    if pendingAgent?.accountID == id { pendingAgent = nil }
+    let previousLoad = directory.beginSignOut(id)
+    let ownsCall = agent?.key.accountID == id && (callClient != nil || phase == .ending)
+    if ownsCall { end(returnToPicker: false) }
+    let callTeardown = ownsCall ? task : nil
+    let operation = Task {
+      defer { logoutTasks[id] = nil }
+      await previousLoad?.value
+      await callTeardown?.value
+      do {
+        try client.logOut()
+        directory.finishSignOut(id, succeeded: true)
+      } catch {
+        directory.finishSignOut(id, succeeded: false)
+        throw error
+      }
+      if removingServer { try directory.remove(id) }
+    }
+    logoutTasks[id] = operation
     try await operation.value
   }
 
-  private func completeLogout() async throws {
-    defer {
-      isLoggingOut = false
-      logoutTask = nil
+  private func clearBrowser() {
+    browserWaiter?.resume(throwing: CancellationError())
+    browserWaiter = nil
+    browser = nil
+  }
+
+  private func rosterChanged() {
+    if accounts != directory.accounts { accounts = directory.accounts }
+    let current = accounts.flatMap(\.agents)
+    if agents != current {
+      agents = current
+      publishAgentRoster(current)
     }
-    hasLoadedAgents = false
-    pendingAgentID = nil
-    agents = []
-    publishAgentRoster([])
-    agent = nil
-    end(returnToPicker: false)
-    // Finish cancelled sign-in work before deleting credentials so a late result cannot
-    // restore the saved session. Normal call teardown also releases audio and CallKit.
-    await task?.value
-    try client.logOut()
-    problem = nil
-    phase = .idle
+    completeAccountSignInIfNeeded()
+    guard [.loading, .choosing, .signingIn].contains(phase) else {
+      return
+    }
+    guard !startPendingAgent() else { return }
+    let nextPhase: Phase =
+      if !agents.isEmpty { .choosing } else if phase == .signingIn { .signingIn } else {
+        accounts.contains(where: { $0.status == .loading }) ? .loading : .choosing
+      }
+    if phase != nextPhase { phase = nextPhase }
+  }
+
+  private func completeAccountSignInIfNeeded() {
+    guard let id = signingInAccount, directory.account(id)?.status != .signingIn else { return }
+    signingInAccount = nil
+    clearBrowser()
+    if phase == .signingIn { phase = .loading }
+  }
+
+  private func startPendingAgent() -> Bool {
+    guard let key = pendingAgent else { return false }
+    if let selected = agents.first(where: { $0.key == key }) {
+      phase = .choosing
+      start(selected)
+      return true
+    }
+    let status = directory.account(key.accountID)?.status
+    if status != .loading, status != .unchecked { pendingAgent = nil }
+    return false
   }
 }

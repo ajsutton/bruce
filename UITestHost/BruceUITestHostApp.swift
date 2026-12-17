@@ -52,11 +52,11 @@ struct BruceUITestHostApp: App {
         isRemovingConnection: false
       )
       .tint(BruceMode.standard.accentColor)
+      .environment(\.bruceVoiceStore, voiceStore)
       .sheet(isPresented: $showsConnectionManagement) {
         HomeAssistantSetupView(
           store: setupStore, mode: .standard, startsInConnectionManagement: true
         )
-        .environment(\.bruceVoiceStore, voiceStore)
       }
       .overlay(alignment: .topLeading) {
         if isContentReady {

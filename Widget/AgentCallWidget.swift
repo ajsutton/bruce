@@ -66,17 +66,24 @@
 
     private func agentList(_ roster: AgentCallWidgetRoster, limit: Int) -> some View {
       VStack(spacing: 2) {
-        ForEach(roster.agents.prefix(limit)) { agent in
-          if let url = AgentCallWidgetRoute.callURL(agentID: agent.id, ticket: roster.ticket) {
+        ForEach(roster.agents.prefix(limit), id: \.key) { agent in
+          if let url = AgentCallWidgetRoute.callURL(
+            agentID: agent.id, serverID: agent.serverID, ticket: roster.ticket)
+          {
             Link(destination: url) {
               HStack(spacing: 6) {
                 Image(systemName: "phone.fill")
                   .imageScale(.small)
                   .widgetAccentable()
                   .accessibilityHidden(true)
-                Text(agent.name)
-                  .lineLimit(1)
-                  .minimumScaleFactor(0.8)
+                VStack(alignment: .leading) {
+                  Text(agent.name)
+                  if let name = agent.serverName {
+                    Text(name).font(.caption2).foregroundStyle(.secondary)
+                  }
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
               }
               .font(.subheadline.weight(.semibold))
               .padding(.horizontal, 8)
@@ -84,7 +91,9 @@
               .background(.primary.opacity(0.08), in: .rect(cornerRadius: 9))
             }
             .accessibilityLabel(
-              String(format: copy.text(.localized("widget.agentCallAction")), agent.name))
+              String(format: copy.text(.localized("widget.agentCallAction")), agent.name)
+            )
+            .accessibilityValue(agent.serverName ?? "")
           }
         }
         if roster.agents.count > limit { allAgentsLink }
@@ -138,6 +147,19 @@
       return Entry(
         date: .now, mode: isFullBruce ? .full : .standard, roster: AgentCallWidgetRoster.load())
     }
+  }
+
+  #Preview("Same name on two servers", as: .systemSmall) {
+    AgentCallWidget()
+  } timeline: {
+    AgentCallWidgetProvider.Entry(
+      date: .now, mode: .standard,
+      roster: AgentCallWidgetRoster(agents: [
+        .init(id: "house", name: "House", serverName: "bruce.thesuttons.name"),
+        .init(
+          id: "house", name: "House", serverID: "https://gateway.example",
+          serverName: "gateway.example"),
+      ]))
   }
 
   #Preview(as: .systemSmall) {
