@@ -32,45 +32,34 @@ private struct BruceVoiceSidebarView: View {
           agent: agent, phase: store.phase, isMuted: store.isMuted, mode: mode,
           toggleMute: store.toggleMute, end: { store.end() }
         )
-      } else if store.phase == .idle {
-        HStack {
-          Button {
-            store.prepare()
-          } label: {
+      } else {
+        if store.phase == .idle {
+          Button(action: store.prepare) {
             Label(copy.title, systemImage: "waveform").frame(maxWidth: .infinity)
           }
           .buttonStyle(.bordered)
-          accountsButton
-        }
-      } else {
-        HStack(alignment: .top) {
-          Text(copy.title).font(.headline)
-          Spacer(minLength: 4)
-          accountsButton
-          if store.phase == .choosing, !store.agents.isEmpty {
-            Button(action: store.refreshAgents) { Image(systemName: "arrow.clockwise") }
-              .help(copy.refreshAgents)
-              .accessibilityLabel(copy.refreshAgents)
+        } else {
+          HStack(alignment: .top) {
+            Text(copy.title).font(.headline)
+            Spacer(minLength: 4)
+            if store.phase == .choosing, !store.agents.isEmpty {
+              Button(action: store.refreshAgents) { Image(systemName: "arrow.clockwise") }
+                .help(copy.refreshAgents)
+                .accessibilityLabel(copy.refreshAgents)
+            }
+            Button(action: { store.end() }, label: { Image(systemName: "xmark") })
+              .labelStyle(.iconOnly)
+              .help(copy.done)
+              .accessibilityLabel(copy.done)
+              .disabled(store.phase == .ending)
           }
-          Button(action: { store.end() }, label: { Image(systemName: "xmark") })
-            .labelStyle(.iconOnly)
-            .help(copy.done)
-            .accessibilityLabel(copy.done)
-            .disabled(store.phase == .ending)
+          preparation
         }
-        preparation
+        accountsButton
       }
     }
     .sheet(isPresented: $showsAccounts, onDismiss: store.cancelAccountSignIn) {
-      NavigationStack {
-        BruceVoiceAccountsView(store: store, mode: mode)
-          .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-              Button(copy.done) { showsAccounts = false }
-            }
-          }
-      }
-      .frame(minWidth: 360, idealWidth: 440, minHeight: 400, idealHeight: 500)
+      BruceVoiceAccountsView(store: store, mode: mode)
     }
     .onAppear { store.presentPicker(id: presenterID) }
     .onDisappear { BruceVoicePresentation.dismissPicker(store, presenterID: presenterID) }
@@ -88,10 +77,10 @@ private struct BruceVoiceSidebarView: View {
       if store.phase == .idle { store.prepare() }
       showsAccounts = true
     } label: {
-      Image(systemName: "person.crop.circle")
+      Label(copy.accounts, systemImage: "person.crop.circle")
+        .frame(maxWidth: .infinity)
     }
-    .help(copy.accounts)
-    .accessibilityLabel(copy.accounts)
+    .buttonStyle(.bordered)
   }
 
   @ViewBuilder private var emptyRoster: some View {

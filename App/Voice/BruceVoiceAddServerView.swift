@@ -12,45 +12,72 @@ struct BruceVoiceAddServerView: View {
   private var copy: VoiceCopy { VoiceCopy(mode: mode) }
 
   var body: some View {
-    NavigationStack {
-      Form {
-        TextField(copy.serverAddress, text: $address, prompt: Text(verbatim: "bruce.example.com"))
-          #if os(iOS)
-            .textContentType(.URL)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            .keyboardType(.URL)
-          #endif
-          .accessibilityIdentifier(BruceAccessibilityIdentifier.voiceServerAddress)
-        Picker(copy.serverType, selection: $kind) {
-          ForEach(BruceVoiceServer.Kind.allCases, id: \.self) { kind in
-            Text(copy.serverKind(kind)).tag(kind)
+    #if os(macOS)
+      VStack(alignment: .leading, spacing: 0) {
+        Text(copy.addServer)
+          .font(.headline)
+          .accessibilityAddTraits(.isHeader)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding()
+        Divider()
+        form
+        Divider()
+        HStack {
+          Spacer()
+          cancelButton.keyboardShortcut(.cancelAction)
+          addButton.keyboardShortcut(.defaultAction)
+        }
+        .padding()
+        .background(.bar)
+      }
+      .frame(minWidth: 360, minHeight: 220)
+      .background(.background)
+    #else
+      NavigationStack {
+        form
+          .navigationTitle(copy.addServer)
+          .toolbar {
+            ToolbarItem(placement: .cancellationAction) { cancelButton }
+            ToolbarItem(placement: .confirmationAction) { addButton }
           }
-        }
-        if let problem {
-          Text(problem).foregroundStyle(.red)
+      }
+    #endif
+  }
+
+  private var form: some View {
+    Form {
+      TextField(copy.serverAddress, text: $address, prompt: Text(verbatim: "bruce.example.com"))
+        #if os(iOS)
+          .textContentType(.URL)
+          .textInputAutocapitalization(.never)
+          .autocorrectionDisabled()
+          .keyboardType(.URL)
+        #endif
+        .accessibilityIdentifier(BruceAccessibilityIdentifier.voiceServerAddress)
+      Picker(copy.serverType, selection: $kind) {
+        ForEach(BruceVoiceServer.Kind.allCases, id: \.self) { kind in
+          Text(copy.serverKind(kind)).tag(kind)
         }
       }
-      .formStyle(.grouped)
-      .onChange(of: address) { problem = nil }
-      .onChange(of: kind) { problem = nil }
-      .onChange(of: problem) {
-        if let problem { AccessibilityNotification.Announcement(problem).post() }
-      }
-      .navigationTitle(copy.addServer)
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button(copy.cancel, role: .cancel) { dismiss() }
-        }
-        ToolbarItem(placement: .confirmationAction) {
-          Button(copy.add, action: add)
-            .disabled(address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-        }
+      if let problem {
+        Text(problem).foregroundStyle(.red)
       }
     }
-    #if os(macOS)
-      .frame(minWidth: 360, minHeight: 220)
-    #endif
+    .formStyle(.grouped)
+    .onChange(of: address) { problem = nil }
+    .onChange(of: kind) { problem = nil }
+    .onChange(of: problem) {
+      if let problem { AccessibilityNotification.Announcement(problem).post() }
+    }
+  }
+
+  private var cancelButton: some View {
+    Button(copy.cancel, role: .cancel) { dismiss() }
+  }
+
+  private var addButton: some View {
+    Button(copy.add, action: add)
+      .disabled(address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
   }
 
   private func add() {

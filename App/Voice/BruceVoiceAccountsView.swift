@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct BruceVoiceAccountsView: View {
+  @Environment(\.dismiss) private var dismiss
   @ObservedObject var store: OpenClawVoiceStore
   let mode: BruceMode
   @State private var showsAddServer = false
@@ -44,18 +45,42 @@ struct BruceVoiceAccountsView: View {
       }
     }
     .formStyle(.grouped)
-    .navigationTitle(copy.accounts)
-    #if os(iOS)
-      .navigationBarTitleDisplayMode(.inline)
-    #endif
-    .toolbar {
-      if !store.hasAccountStorageError {
-        ToolbarItem(placement: .primaryAction) {
-          Button(copy.addServer, systemImage: "plus") { showsAddServer = true }
-            .accessibilityIdentifier(BruceAccessibilityIdentifier.voiceAddServer)
+    #if os(macOS)
+      .safeAreaInset(edge: .top, spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
+          Text(copy.accounts)
+          .font(.headline)
+          .accessibilityAddTraits(.isHeader)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding()
+          Divider()
         }
       }
-    }
+      .safeAreaInset(edge: .bottom, spacing: 0) {
+        VStack(spacing: 0) {
+          Divider()
+          HStack {
+            if !store.hasAccountStorageError {
+              addServerButton.labelStyle(.titleAndIcon)
+            }
+            Spacer()
+            Button(copy.done) { dismiss() }
+            .keyboardShortcut(.cancelAction)
+          }
+          .padding()
+        }
+        .background(.bar)
+      }
+      .frame(minWidth: 360, idealWidth: 440, minHeight: 400, idealHeight: 500)
+    #else
+      .navigationTitle(copy.accounts)
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        if !store.hasAccountStorageError {
+          ToolbarItem(placement: .primaryAction) { addServerButton }
+        }
+      }
+    #endif
     .sheet(isPresented: $showsAddServer) {
       BruceVoiceAddServerView(store: store, mode: mode)
     }
@@ -79,6 +104,11 @@ struct BruceVoiceAccountsView: View {
     } message: {
       Text(problem ?? "")
     }
+  }
+
+  private var addServerButton: some View {
+    Button(copy.addServer, systemImage: "plus") { showsAddServer = true }
+      .accessibilityIdentifier(BruceAccessibilityIdentifier.voiceAddServer)
   }
 
   private func signOut(_ account: BruceVoiceAccount, remove: Bool) async {

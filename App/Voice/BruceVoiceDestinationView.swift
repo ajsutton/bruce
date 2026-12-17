@@ -38,12 +38,16 @@ private struct VoiceAccountsPreview: View {
   @StateObject private var store = makeVoiceAccountsPreviewStore()
 
   var body: some View {
-    NavigationStack {
-      BruceVoiceAccountsView(store: store, mode: .full)
+    Group {
+      #if os(macOS)
+        BruceVoiceAccountsView(store: store, mode: .full)
+      #else
+        NavigationStack {
+          BruceVoiceAccountsView(store: store, mode: .full)
+        }
+      #endif
     }
-    .task {
-      store.signIn(to: "https://signing-in.example")
-    }
+    .task { store.signIn(to: "https://signing-in.example") }
   }
 }
 
