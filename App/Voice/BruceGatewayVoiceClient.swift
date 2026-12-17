@@ -37,7 +37,7 @@ final class BruceGatewayVoiceClient: OpenClawVoiceServing {
 
   func hasSavedSession() throws -> Bool { try authentication.hasSavedSession() }
 
-  func agents(signIn: @escaping @MainActor (URL, Bool) async throws -> Void) async throws
+  func agents(signIn: @escaping BruceVoiceSignIn) async throws
     -> [OpenClawAgent]
   {
     let access = try await authentication.session(signIn: signIn)
@@ -73,7 +73,7 @@ final class BruceGatewayVoiceClient: OpenClawVoiceServing {
     }
   }
 
-  func connect(signIn: @escaping @MainActor (URL, Bool) async throws -> Void) async throws {
+  func connect(signIn: @escaping BruceVoiceSignIn) async throws {
     access = try await authentication.session(signIn: signIn)
   }
 

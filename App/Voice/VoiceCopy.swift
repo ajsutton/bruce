@@ -30,7 +30,6 @@ struct VoiceCopy {
   var loggingOut: String { text("voice.loggingOut") }
   var logoutFailed: String { text("voice.logoutFailed") }
   var signIn: String { text("voice.signIn") }
-  var continueSignIn: String { text("voice.continueSignIn") }
   var signInDescription: String { text("voice.signInDescription") }
   var empty: String { text("voice.empty") }
   var failed: String { text("voice.failed") }

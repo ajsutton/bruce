@@ -3,8 +3,6 @@ import OSLog
 
 @MainActor
 final class BruceVoiceDirectory {
-  typealias SignIn = @MainActor (URL, Bool) async throws -> Void
-
   private struct Load {
     let id: UUID
     let task: Task<Void, Never>
@@ -82,7 +80,7 @@ final class BruceVoiceDirectory {
     }
   }
 
-  func load(_ id: String, signIn: SignIn? = nil) {
+  func load(_ id: String, signIn: BruceVoiceSignIn? = nil) {
     guard loads[id] == nil, let account = account(id), account.status != .signingOut,
       let client = client(for: id)
     else { return }
@@ -98,9 +96,21 @@ final class BruceVoiceDirectory {
   func cancel(_ id: String) -> Task<Void, Never>? {
     guard let load = loads.removeValue(forKey: id) else { return nil }
     load.task.cancel()
+    let client = clients[id]
     update(id) {
-      $0.status = .unchecked
       $0.agents = []
+      if $0.status == .signingIn, let client {
+        do {
+          $0.hasSavedSession = try client.hasSavedSession()
+          $0.status = $0.hasSavedSession ? .signInRequired : .signedOut
+        } catch {
+          logger.error(
+            "Voice sign-in cancellation could not read credentials: \(error, privacy: .private)")
+          $0.status = .unavailable
+        }
+      } else {
+        $0.status = .unchecked
+      }
     }
     return load.task
   }
@@ -136,7 +146,7 @@ final class BruceVoiceDirectory {
 
   private func loadRoster(
     account: BruceVoiceAccount, operation: UUID, client: any OpenClawVoiceServing,
-    signIn: SignIn?
+    signIn: BruceVoiceSignIn?
   ) async {
     let id = account.id
     do {
@@ -146,10 +156,10 @@ final class BruceVoiceDirectory {
         finishLoad(id, operation: operation, status: .signedOut, hasSession: false)
         return
       }
-      let agents = try await client.agents { url, website in
+      let agents = try await client.agents { url in
         try Task.checkCancellation()
         guard let signIn else { throw OpenClawVoiceError.signInRequired }
-        try await signIn(url, website)
+        try signIn(url)
       }
       try Task.checkCancellation()
       let routed = agents.map { agent in

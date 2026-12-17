@@ -20,13 +20,6 @@ struct BruceVoiceAccountsView: View {
           BruceVoiceAccountAction(account: account, store: store, mode: mode)
           if account.status == .signingIn {
             Text(copy.signInDescription).foregroundStyle(.secondary)
-            #if os(macOS)
-              if let browser = store.browser, browser.isWebsite {
-                Button(copy.continueSignIn) { store.continueSignIn(browserID: browser.id) }
-                  .accessibilityLabel(
-                    copy.accountAction(copy.continueSignIn, server: account.server))
-              }
-            #endif
             Button(copy.cancelSignIn, role: .cancel, action: store.cancelAccountSignIn)
               .accessibilityLabel(copy.accountAction(copy.cancelSignIn, server: account.server))
           }

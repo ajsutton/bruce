@@ -17,22 +17,25 @@ struct BruceVoiceAccess {
   }
 
   func session(
-    signIn: @escaping @MainActor (URL, Bool) async throws -> Void
+    signIn: @escaping BruceVoiceSignIn
   ) async throws -> CloudflareAccessSession {
     let saved = try savedSession()
-    if let application = try await client.discover(gatewayURL: server.origin, session: saved) {
-      try await signIn(application.origin.url, true)
-      let session = try await CloudflareAccessTransfer(client: client).signIn(
-        application: application
-      ) { url in
-        try await signIn(url, false)
-      }
+    if let session = try await authorizeIfChallenged(saved: saved, signIn: signIn) {
       try Task.checkCancellation()
       try credentials.save(JSONEncoder().encode(session), account: "access-session")
       return session
     }
     guard let saved else { throw OpenClawVoiceError.signInRequired }
     return saved
+  }
+
+  func authorizeIfChallenged(
+    saved: CloudflareAccessSession?, signIn: @escaping BruceVoiceSignIn
+  ) async throws -> CloudflareAccessSession? {
+    guard let application = try await client.discover(gatewayURL: server.origin, session: saved)
+    else { return nil }
+    return try await CloudflareAccessTransfer(client: client).signIn(
+      application: application, openBrowser: signIn)
   }
 
   func logOut() throws {

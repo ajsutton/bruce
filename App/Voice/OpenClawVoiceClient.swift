@@ -1,12 +1,14 @@
 import Foundation
 
+typealias BruceVoiceSignIn = @MainActor @Sendable (URL) throws -> Void
+
 @MainActor
 protocol OpenClawVoiceServing: AnyObject {
   var onDisconnect: (() -> Void)? { get set }
   func hasSavedSession() throws -> Bool
-  func agents(signIn: @escaping @MainActor (URL, Bool) async throws -> Void) async throws
+  func agents(signIn: @escaping BruceVoiceSignIn) async throws
     -> [OpenClawAgent]
-  func connect(signIn: @escaping @MainActor (URL, Bool) async throws -> Void) async throws
+  func connect(signIn: @escaping BruceVoiceSignIn) async throws
   func start(agentID: String, offer: String) async throws -> String
   func connected()
   func close() async throws
@@ -37,7 +39,7 @@ final class OpenClawVoiceClient: OpenClawVoiceServing {
     didSet { gateway.onDisconnect = onDisconnect }
   }
 
-  func agents(signIn: @escaping @MainActor (URL, Bool) async throws -> Void) async throws
+  func agents(signIn: @escaping BruceVoiceSignIn) async throws
     -> [OpenClawAgent]
   {
     let access = try await authentication.session(signIn: signIn)
@@ -49,7 +51,7 @@ final class OpenClawVoiceClient: OpenClawVoiceServing {
     return try await rosterGateway.call("agents.list").decode(Roster.self).agents
   }
 
-  func connect(signIn: @escaping @MainActor (URL, Bool) async throws -> Void) async throws {
+  func connect(signIn: @escaping BruceVoiceSignIn) async throws {
     if let access {
       do { try access.validate() } catch { self.access = nil }
     }

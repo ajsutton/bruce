@@ -34,14 +34,21 @@ final class OpenClawLogoutTests: XCTestCase {
 
   func testLogoutCancelsSignInWithoutAcceptingItsLateResult() async throws {
     let client = VoiceClientDouble()
-    client.signInURL = try XCTUnwrap(URL(string: "https://example.invalid/login"))
+    client.signInURL = try XCTUnwrap(URL(string: "https://example.invalid/cdn-cgi/access/cli"))
     client.roster = [agent]
+    client.blocksRoster = true
+    let awaitingApproval = expectation(description: "Browser approval pending")
+    client.onRoster = { awaitingApproval.fulfill() }
     let store = OpenClawVoiceStore(client: client, systemCall: VoiceSystemDouble())
-    await transition(store, to: .signingIn) { store.signIn(to: BruceVoiceServer.legacyID) }
+    store.signIn(to: BruceVoiceServer.legacyID)
+    await fulfillment(of: [awaitingApproval], timeout: 3)
     let browser = try XCTUnwrap(store.browser)
 
-    try await store.signOut(of: BruceVoiceServer.legacyID)
-    store.continueSignIn(browserID: browser.id)
+    let logout = Task { try await store.signOut(of: BruceVoiceServer.legacyID) }
+    await waitForLogout(store)
+    client.finishRoster?()
+    try await logout.value
+    store.dismissSignInBrowser(id: browser.id)
 
     XCTAssertEqual(store.accounts.first?.status, .signedOut)
     XCTAssertNil(store.browser)

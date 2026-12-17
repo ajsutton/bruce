@@ -7,9 +7,9 @@ import XCTest
 final class DemoVoiceTests: XCTestCase {
   func testDemoAgentsLoadWithoutRequestingSignIn() async throws {
     let client = DemoVoiceClient()
-    let agents = try await client.agents { _, _ in XCTFail("Demo must not sign in") }
+    let agents = try await client.agents { _ in XCTFail("Demo must not sign in") }
     XCTAssertEqual(agents.map(\.id), ["house", "family"])
-    try await client.connect { _, _ in XCTFail("Demo calls must not sign in") }
+    try await client.connect { _ in XCTFail("Demo calls must not sign in") }
   }
 
   func testDemoCallsSupportMuteEndAndAnotherAgent() async throws {

@@ -140,11 +140,7 @@ private struct BruceVoiceSidebarView: View {
       }
     case .signingIn:
       Text(copy.signInDescription).font(.caption).foregroundStyle(.secondary)
-      if let browser = store.browser, browser.isWebsite {
-        Button(copy.continueSignIn) {
-          store.continueSignIn(browserID: browser.id)
-        }
-      }
+      Button(copy.cancelSignIn, role: .cancel, action: store.cancelAccountSignIn)
     case .failed:
       Text(copy.message(store.problem)).font(.caption).foregroundStyle(.secondary)
       if store.problem == .microphone {
@@ -200,7 +196,7 @@ private struct PreviewVoiceSidebarChoosing: View {
 private final class PreviewVoiceSidebarClient: OpenClawVoiceServing {
   var onDisconnect: (() -> Void)?
 
-  func agents(signIn: @escaping @MainActor (URL, Bool) async throws -> Void) async throws
+  func agents(signIn: @escaping BruceVoiceSignIn) async throws
     -> [OpenClawAgent]
   {
     [
@@ -210,7 +206,7 @@ private final class PreviewVoiceSidebarClient: OpenClawVoiceServing {
     ]
   }
 
-  func connect(signIn: @escaping @MainActor (URL, Bool) async throws -> Void) async throws {}
+  func connect(signIn: @escaping BruceVoiceSignIn) async throws {}
 
   func start(agentID: String, offer: String) async throws -> String {
     throw OpenClawVoiceError.unavailable

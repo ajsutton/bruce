@@ -6,6 +6,7 @@ import Foundation
 final class VoiceClientDouble: OpenClawVoiceServing {
   var onDisconnect: (() -> Void)?
   var savedSession = true
+  var failsSessionRead = false
   var roster: [OpenClawAgent] = []
   var startedAgents: [String] = []
   var logoutCount = 0
@@ -23,26 +24,29 @@ final class VoiceClientDouble: OpenClawVoiceServing {
   var connectSignInURL: URL?
   var signInURL: URL?
 
-  func hasSavedSession() throws -> Bool { savedSession }
+  func hasSavedSession() throws -> Bool {
+    if failsSessionRead { throw CloudflareAccessError.storageFailed }
+    return savedSession
+  }
 
-  func agents(signIn: @escaping @MainActor (URL, Bool) async throws -> Void) async throws
+  func agents(signIn: @escaping BruceVoiceSignIn) async throws
     -> [OpenClawAgent]
   {
     rosterCount += 1
     if failsRoster { throw OpenClawVoiceError.unavailable }
+    if let signInURL { try signIn(signInURL) }
     if blocksRoster {
       await withCheckedContinuation { continuation in
         finishRoster = { continuation.resume() }
         onRoster?()
       }
     }
-    if let signInURL { try await signIn(signInURL, true) }
     return roster
   }
 
-  func connect(signIn: @escaping @MainActor (URL, Bool) async throws -> Void) async throws {
+  func connect(signIn: @escaping BruceVoiceSignIn) async throws {
     connectCount += 1
-    if let connectSignInURL { try await signIn(connectSignInURL, true) }
+    if let connectSignInURL { try signIn(connectSignInURL) }
   }
 
   func start(agentID: String, offer: String) async throws -> String {

@@ -93,7 +93,7 @@ private final class PreviewVoiceDestinationClient: OpenClawVoiceServing {
 
   func hasSavedSession() throws -> Bool { ![.signedOut, .signingIn].contains(status) }
 
-  func agents(signIn: @escaping @MainActor (URL, Bool) async throws -> Void) async throws
+  func agents(signIn: @escaping BruceVoiceSignIn) async throws
     -> [OpenClawAgent]
   {
     switch status {
@@ -101,7 +101,10 @@ private final class PreviewVoiceDestinationClient: OpenClawVoiceServing {
     case .slackLinkRequired: throw OpenClawVoiceError.slackLinkRequired
     case .noAccess: throw OpenClawVoiceError.agentAccessDenied
     case .signingIn:
-      if let url = URL(string: "https://signing-in.example") { try await signIn(url, true) }
+      if let url = URL(string: "https://signing-in.example/cdn-cgi/access/cli") {
+        try signIn(url)
+        try await Task.sleep(for: .seconds(60))
+      }
     case .unchecked, .loading, .signedOut, .signInRequired, .ready, .signingOut: break
     }
     let house = OpenClawAgent(id: "house", name: "Bruce — House", identity: nil)
@@ -109,7 +112,7 @@ private final class PreviewVoiceDestinationClient: OpenClawVoiceServing {
     return includesFamily ? [house, family] : [house]
   }
 
-  func connect(signIn: @escaping @MainActor (URL, Bool) async throws -> Void) async throws {}
+  func connect(signIn: @escaping BruceVoiceSignIn) async throws {}
 
   func start(agentID: String, offer: String) async throws -> String {
     throw OpenClawVoiceError.unavailable

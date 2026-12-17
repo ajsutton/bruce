@@ -159,48 +159,83 @@ final class OpenClawVoiceStoreTests: XCTestCase {
     store.presentPicker(id: first)
     store.presentPicker(id: second)
     let url = try XCTUnwrap(URL(string: "https://example.invalid/sign-in"))
-    let website = OpenClawVoiceStore.Browser(url: url, isWebsite: true)
-    store.browser = website
-    XCTAssertTrue(store.claimBrowserLaunch(id: website.id))
-    XCTAssertFalse(store.claimBrowserLaunch(id: website.id))
+    let browser = OpenClawVoiceStore.Browser(url: url)
+    store.browser = browser
     BruceVoicePresentation.dismissPicker(store, presenterID: first)
-    let transfer = OpenClawVoiceStore.Browser(url: url, isWebsite: false)
-    store.browser = transfer
-    XCTAssertFalse(store.claimBrowserLaunch(id: website.id))
-    XCTAssertTrue(store.claimBrowserLaunch(id: transfer.id))
-    XCTAssertFalse(store.claimBrowserLaunch(id: transfer.id))
-    store.browser = nil
-    XCTAssertFalse(store.claimBrowserLaunch(id: transfer.id))
+    XCTAssertTrue(store.claimBrowserLaunch(id: browser.id))
+    XCTAssertFalse(store.claimBrowserLaunch(id: browser.id))
     BruceVoicePresentation.dismissPicker(store, presenterID: second)
   }
 
-  func testDuplicateSignInContinuationDoesNotCancelAuthentication() async throws {
+  func testBrowserApprovalCompletesWhileTheBrowserIsStillOpen() async throws {
     let client = VoiceClientDouble()
-    client.signInURL = try XCTUnwrap(URL(string: "https://example.invalid/sign-in"))
+    let approval = try XCTUnwrap(URL(string: "https://example.invalid/cdn-cgi/access/cli"))
+    client.signInURL = approval
+    client.blocksRoster = true
+    let awaitingApproval = expectation(description: "Awaiting browser approval")
+    client.onRoster = { awaitingApproval.fulfill() }
     let store = OpenClawVoiceStore(client: client, systemCall: VoiceSystemDouble())
-    await transition(store, to: .signingIn) { store.signIn(to: BruceVoiceServer.legacyID) }
-    let browser = try XCTUnwrap(store.browser)
-    await transition(store, to: .choosing) {
-      store.continueSignIn(browserID: browser.id)
-      store.continueSignIn(browserID: browser.id)
-    }
-    XCTAssertEqual(client.closeCount, 0)
+    store.signIn(to: BruceVoiceServer.legacyID)
+    await fulfillment(of: [awaitingApproval], timeout: 3)
+
+    XCTAssertEqual(store.browser?.url, approval)
+    await transition(store, to: .choosing) { client.finishRoster?() }
+    XCTAssertEqual(store.accounts.first?.status, .ready)
     XCTAssertNil(store.browser)
-    await transition(store, to: .idle) { store.end(returnToPicker: false) }
   }
 
-  func testCancellingSignInForTheOnlyAccountReturnsToThePicker() async throws {
+  func testDismissingTheApprovalBrowserCancelsOnlyItsOwnAttempt() async throws {
     let client = VoiceClientDouble()
     client.savedSession = false
-    client.signInURL = try XCTUnwrap(URL(string: "https://example.invalid/sign-in"))
+    client.signInURL = try XCTUnwrap(URL(string: "https://example.invalid/cdn-cgi/access/cli"))
+    client.blocksRoster = true
     let store = OpenClawVoiceStore(client: client, systemCall: VoiceSystemDouble())
-    await transition(store, to: .signingIn) { store.signIn(to: BruceVoiceServer.legacyID) }
+    let awaitingApproval = expectation(description: "First browser prompted")
+    client.onRoster = { awaitingApproval.fulfill() }
+    store.signIn(to: BruceVoiceServer.legacyID)
+    await fulfillment(of: [awaitingApproval], timeout: 3)
+    let first = try XCTUnwrap(store.browser)
 
-    store.cancelAccountSignIn()
+    store.dismissSignInBrowser(id: first.id)
+    client.finishRoster?()
 
     XCTAssertEqual(store.phase, .choosing)
     XCTAssertNil(store.browser)
     XCTAssertNil(store.signingInAccount)
+    XCTAssertEqual(store.accounts.first?.status, .signedOut)
+
+    client.savedSession = true
+    let retry = expectation(description: "Second browser prompted")
+    client.onRoster = { retry.fulfill() }
+    store.signIn(to: BruceVoiceServer.legacyID)
+    await fulfillment(of: [retry], timeout: 3)
+    let second = try XCTUnwrap(store.browser)
+    store.dismissSignInBrowser(id: first.id)
+
+    XCTAssertEqual(store.browser?.id, second.id)
+    store.dismissSignInBrowser(id: second.id)
+    client.finishRoster?()
+
+    XCTAssertEqual(store.accounts.first?.status, .signInRequired)
+    XCTAssertNil(store.browser)
+  }
+
+  func testDismissingApprovalReportsUnavailableCredentials() async throws {
+    let client = VoiceClientDouble()
+    client.signInURL = try XCTUnwrap(URL(string: "https://example.invalid/cdn-cgi/access/cli"))
+    client.blocksRoster = true
+    let store = OpenClawVoiceStore(client: client, systemCall: VoiceSystemDouble())
+    let awaitingApproval = expectation(description: "Browser approval pending")
+    client.onRoster = { awaitingApproval.fulfill() }
+    store.signIn(to: BruceVoiceServer.legacyID)
+    await fulfillment(of: [awaitingApproval], timeout: 3)
+    let browser = try XCTUnwrap(store.browser)
+
+    client.failsSessionRead = true
+    store.dismissSignInBrowser(id: browser.id)
+    client.finishRoster?()
+
+    XCTAssertEqual(store.accounts.first?.status, .unavailable)
   }
 
   private func transition(

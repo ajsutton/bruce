@@ -8116,23 +8116,6 @@
         }
       }
     },
-    "voice.continueSignIn" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Continue"
-          }
-        },
-        "en-AU" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Right, carry on"
-          }
-        }
-      }
-    },
     "voice.done" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8680,13 +8663,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sign in in the browser, then return here to continue connecting."
+            "value" : "Approve access in the browser to finish signing in."
           }
         },
         "en-AU" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sign in through the browser, then come back and we’ll get this yarn underway."
+            "value" : "Give Bruce the go-ahead in the browser to finish signing in."
           }
         }
       }

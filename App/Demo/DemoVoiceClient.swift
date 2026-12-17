@@ -9,7 +9,7 @@ final class DemoVoiceClient: OpenClawVoiceServing {
     copy = DemoCopy(mode: mode)
   }
 
-  func agents(signIn: @escaping @MainActor (URL, Bool) async throws -> Void) async throws
+  func agents(signIn: @escaping BruceVoiceSignIn) async throws
     -> [OpenClawAgent]
   {
     try Task.checkCancellation()
@@ -19,7 +19,7 @@ final class DemoVoiceClient: OpenClawVoiceServing {
     ]
   }
 
-  func connect(signIn: @escaping @MainActor (URL, Bool) async throws -> Void) async throws {
+  func connect(signIn: @escaping BruceVoiceSignIn) async throws {
     try Task.checkCancellation()
   }
 

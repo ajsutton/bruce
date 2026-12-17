@@ -12,7 +12,6 @@ final class OpenClawVoiceStore: ObservableObject {
   struct Browser: Identifiable {
     let id = UUID()
     let url: URL
-    let isWebsite: Bool
   }
 
   enum Problem { case connection, microphone, signIn, unavailable }
@@ -36,7 +35,6 @@ final class OpenClawVoiceStore: ObservableObject {
   private var task: Task<Void, Never>?
   private var logoutTasks: [String: Task<Void, any Error>] = [:]
   private var connectionDeadline: Task<Void, Never>?
-  private var browserWaiter: CheckedContinuation<Void, any Error>?
   private var generation = UUID()
   private var returnsToPicker = false
   private var pendingAgent: OpenClawAgent.Key?
@@ -107,7 +105,7 @@ final class OpenClawVoiceStore: ObservableObject {
     observeAudio(audio, client: client, generation: generation)
     task = Task { [weak self, client, systemCall] in
       do {
-        try await client.connect { _, _ in throw OpenClawVoiceError.signInRequired }
+        try await client.connect { _ in throw OpenClawVoiceError.signInRequired }
         try Task.checkCancellation()
         guard let self, self.generation == generation else { return }
         self.phase = .connecting
@@ -177,29 +175,9 @@ final class OpenClawVoiceStore: ObservableObject {
     stop(problem: nil, returnToPicker: returnToPicker && hasCall && !pickerPresenters.isEmpty)
   }
 
-  func continueSignIn(browserID: UUID) {
-    guard browser?.id == browserID, browser?.isWebsite == true, browserWaiter != nil else { return }
-    browser = nil
-    browserDismissed()
-  }
-
-  func browserDismissed() {
-    if browser != nil { return }
-    if let waiter = browserWaiter {
-      browserWaiter = nil
-      waiter.resume()
-    } else {
-      cancelAccountSignIn()
-    }
-  }
-
-  private func signIn(url: URL, website: Bool) async throws {
-    if agents.isEmpty { phase = .signingIn }
-    browser = Browser(url: url, isWebsite: website)
-    if website {
-      try await withCheckedThrowingContinuation { browserWaiter = $0 }
-    }
-    try Task.checkCancellation()
+  func dismissSignInBrowser(id: UUID) {
+    guard browser?.id == id else { return }
+    cancelAccountSignIn()
   }
 
   private func fail(_ error: any Error) {
@@ -235,7 +213,7 @@ final class OpenClawVoiceStore: ObservableObject {
     callClient = nil
     let rosterTasks = client == nil ? directory.cancelAll() : []
     signingInAccount = nil
-    clearBrowser()
+    browser = nil
     systemCall.end(failed: problem != nil)
     audio?.close()
     audio = nil
@@ -305,9 +283,10 @@ extension OpenClawVoiceStore {
       phase = .loading
     }
     signingInAccount = id
-    directory.load(id) { [weak self] url, website in
+    directory.load(id) { [weak self] url in
       guard let self, self.signingInAccount == id else { throw CancellationError() }
-      try await self.signIn(url: url, website: website)
+      self.browser = Browser(url: url)
+      if self.agents.isEmpty { self.phase = .signingIn }
     }
     directory.prepare()
     rosterChanged()
@@ -316,7 +295,7 @@ extension OpenClawVoiceStore {
   func cancelAccountSignIn() {
     guard let id = signingInAccount else { return }
     signingInAccount = nil
-    clearBrowser()
+    browser = nil
     if phase == .signingIn { phase = .loading }
     _ = directory.cancel(id)
   }
@@ -354,12 +333,6 @@ extension OpenClawVoiceStore {
     try await operation.value
   }
 
-  private func clearBrowser() {
-    browserWaiter?.resume(throwing: CancellationError())
-    browserWaiter = nil
-    browser = nil
-  }
-
   private func rosterChanged() {
     if accounts != directory.accounts { accounts = directory.accounts }
     let current = accounts.flatMap(\.agents)
@@ -382,7 +355,7 @@ extension OpenClawVoiceStore {
   private func completeAccountSignInIfNeeded() {
     guard let id = signingInAccount, directory.account(id)?.status != .signingIn else { return }
     signingInAccount = nil
-    clearBrowser()
+    browser = nil
     if phase == .signingIn { phase = .loading }
   }
 

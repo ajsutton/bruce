@@ -67,8 +67,8 @@ struct BruceVoiceView: View {
         }
       }
     #else
-      .sheet(item: $store.browser, onDismiss: store.browserDismissed) { browser in
-        OpenClawSignInBrowser(url: browser.url) { store.browser = nil }
+      .sheet(item: $store.browser) { browser in
+        OpenClawSignInBrowser(url: browser.url) { store.dismissSignInBrowser(id: browser.id) }
         .interactiveDismissDisabled()
       }
     #endif
@@ -99,18 +99,7 @@ struct BruceVoiceView: View {
         if store.signingInAccount != nil {
           Button(copy.cancelSignIn, role: .cancel, action: store.cancelAccountSignIn)
         }
-        #if os(macOS)
-          if let browser = store.browser, browser.isWebsite {
-            Button(copy.continueSignIn) {
-              store.continueSignIn(browserID: browser.id)
-            }
-            .buttonStyle(.borderedProminent)
-          } else {
-            ProgressView()
-          }
-        #else
-          ProgressView()
-        #endif
+        ProgressView()
       }
     case .failed:
       ContentUnavailableView {

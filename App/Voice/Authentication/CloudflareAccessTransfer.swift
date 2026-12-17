@@ -16,7 +16,7 @@ struct CloudflareAccessTransfer: Sendable {
 
   func signIn(
     application: CloudflareAccessApplication,
-    openBrowser: @MainActor @Sendable (URL) async throws -> Void
+    openBrowser: BruceVoiceSignIn
   ) async throws -> CloudflareAccessSession {
     let sodium = Sodium()
     var secretKey: [UInt8]
