@@ -5,7 +5,9 @@ extension OpenClawVoiceStore {
   convenience init(
     publishAgentRoster: @escaping ([OpenClawAgent]) -> Void = { _ in }
   ) {
-    let directory = BruceVoiceDirectory(servers: BruceVoiceServer.defaults, defaults: .standard) {
+    let directory = BruceVoiceDirectory(
+      servers: BruceVoiceServer.defaults, defaults: UserDefaults.standard
+    ) {
       switch $0.kind {
       case .gateway: BruceGatewayVoiceClient(server: $0)
       case .openClaw: OpenClawVoiceClient(server: $0)

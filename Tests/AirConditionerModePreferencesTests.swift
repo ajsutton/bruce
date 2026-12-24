@@ -4,10 +4,8 @@ import XCTest
 
 @MainActor
 final class AirConditionerModePreferencesTests: XCTestCase {
-  func testSelectionsSurviveRecreationForTheSameServer() throws {
-    let name = "AirConditionerModePreferencesTests.\(UUID())"
-    let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
-    defer { defaults.removePersistentDomain(forName: name) }
+  func testSelectionsSurviveRecreationForTheSameServer() {
+    let defaults = InMemoryPreferences()
     var original = AirConditionerModePreferences(defaults: defaults)
     _ = original.selectServer(.instance("home"))
     original.save(["climate.ac_0": .heating, "climate.ac_1": .drying])
@@ -20,10 +18,8 @@ final class AirConditionerModePreferencesTests: XCTestCase {
       ])
   }
 
-  func testDifferentServersCannotShareModeSelectionsForTheSameEntityID() throws {
-    let name = "AirConditionerModePreferencesTests.\(UUID())"
-    let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
-    defer { defaults.removePersistentDomain(forName: name) }
+  func testDifferentServersCannotShareModeSelectionsForTheSameEntityID() {
+    let defaults = InMemoryPreferences()
     var preferences = AirConditionerModePreferences(defaults: defaults)
     _ = preferences.selectServer(.instance("home"))
     preferences.save(["climate.ac_0": .heating])
@@ -35,9 +31,7 @@ final class AirConditionerModePreferencesTests: XCTestCase {
   }
 
   func testEndpointIdentitiesKeepTheirPreferencesSeparateWithoutAnInstanceID() throws {
-    let name = "AirConditionerModePreferencesTests.\(UUID())"
-    let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
-    defer { defaults.removePersistentDomain(forName: name) }
+    let defaults = InMemoryPreferences()
     let home = try XCTUnwrap(URL(string: "https://home.example"))
     let holiday = try XCTUnwrap(URL(string: "https://holiday.example"))
     var preferences = AirConditionerModePreferences(defaults: defaults)

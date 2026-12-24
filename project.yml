@@ -96,6 +96,8 @@ targets:
         group: App
       - path: App/BruceMode.swift
         group: App
+      - path: App/PreferenceValues.swift
+        group: App
       - path: App/WidgetSupport/AgentCallWidgetRoute.swift
         group: App/WidgetSupport
       - path: App/WidgetSupport/AgentCallWidgetRoster.swift
@@ -193,6 +195,8 @@ targets:
           - EnergyWidget-Debug.entitlements
           - EnergyWidget-macOS.entitlements
           - EnergyWidget-macOS-Debug.entitlements
+      - path: App/PreferenceValues.swift
+        group: App
       - path: App/WidgetSupport/BruceSharedContainer.swift
         group: App/WidgetSupport
       - path: App/WidgetSupport/BruceSharedCredentialLock.swift
@@ -304,6 +308,10 @@ targets:
     platform: iOS
     sources:
       - path: WidgetTests
+      - path: Tests/Support/InMemoryPreferences.swift
+        group: Tests/Support
+      - path: App/PreferenceValues.swift
+        group: App
       - path: Widget/WidgetRollingEnergyClient.swift
       - path: Widget/WidgetEnergyWebSocketConnection.swift
       - path: Widget/WidgetHomeAssistantCredentials.swift
@@ -340,6 +348,10 @@ targets:
     platform: macOS
     sources:
       - path: WidgetTests
+      - path: Tests/Support/InMemoryPreferences.swift
+        group: Tests/Support
+      - path: App/PreferenceValues.swift
+        group: App
       - path: Widget/WidgetRollingEnergyClient.swift
       - path: Widget/WidgetEnergyWebSocketConnection.swift
       - path: Widget/WidgetHomeAssistantCredentials.swift

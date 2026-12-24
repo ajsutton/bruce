@@ -12,12 +12,12 @@ protocol BruceModeStoring: AnyObject {
 
 @MainActor
 final class BruceModeStore: BruceModeStoring {
-  private let defaults: UserDefaults
-  private let sharedDefaults: UserDefaults?
+  private let defaults: any PreferenceValues
+  private let sharedDefaults: (any PreferenceValues)?
 
   init(
-    defaults: UserDefaults = .standard,
-    sharedDefaults: UserDefaults? = BruceSharedContainer.defaults()
+    defaults: any PreferenceValues = UserDefaults.standard,
+    sharedDefaults: (any PreferenceValues)? = BruceSharedContainer.defaults()
   ) {
     self.defaults = defaults
     self.sharedDefaults = sharedDefaults

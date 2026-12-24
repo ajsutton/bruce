@@ -16,12 +16,8 @@ final class ProjectSetupTests: XCTestCase {
   }
 
   func testLocalStoreTreatsAbsentOrInvalidValuesAsUnset() {
-    let suiteName = "BruceTests.\(UUID().uuidString)"
-    guard let defaults = UserDefaults(suiteName: suiteName) else {
-      return XCTFail("Could not create isolated user defaults.")
-    }
-    defer { defaults.removePersistentDomain(forName: suiteName) }
-    let store = BruceModeStore(defaults: defaults)
+    let defaults = InMemoryPreferences()
+    let store = BruceModeStore(defaults: defaults, sharedDefaults: nil)
 
     XCTAssertNil(store.loadMode())
 
@@ -30,35 +26,24 @@ final class ProjectSetupTests: XCTestCase {
   }
 
   func testLocalStoreSavesModeOnThisDevice() {
-    let suiteName = "BruceTests.\(UUID().uuidString)"
-    guard let defaults = UserDefaults(suiteName: suiteName) else {
-      return XCTFail("Could not create isolated user defaults.")
-    }
-    defer { defaults.removePersistentDomain(forName: suiteName) }
-    let store = BruceModeStore(defaults: defaults)
+    let defaults = InMemoryPreferences()
+    let store = BruceModeStore(defaults: defaults, sharedDefaults: nil)
 
     store.saveMode(.full)
 
     XCTAssertEqual(store.loadMode(), .full)
   }
 
-  func testLocalStoreSharesModeWithTheWidget() throws {
-    let localSuite = "BruceTests.local.\(UUID().uuidString)"
-    let sharedSuite = "BruceTests.shared.\(UUID().uuidString)"
-    let localDefaults = try XCTUnwrap(UserDefaults(suiteName: localSuite))
-    let sharedDefaults = try XCTUnwrap(UserDefaults(suiteName: sharedSuite))
-    defer {
-      localDefaults.removePersistentDomain(forName: localSuite)
-      sharedDefaults.removePersistentDomain(forName: sharedSuite)
-    }
+  func testLocalStoreSharesModeWithTheWidget() {
+    let sharedDefaults = InMemoryPreferences()
     let store = BruceModeStore(
-      defaults: localDefaults,
+      defaults: InMemoryPreferences(),
       sharedDefaults: sharedDefaults
     )
 
     store.saveMode(.full)
 
-    XCTAssertTrue(sharedDefaults.bool(forKey: BruceMode.storageKey))
+    XCTAssertEqual(sharedDefaults.object(forKey: BruceMode.storageKey) as? Bool, true)
   }
 
   func testRefreshingLocalPreferenceAppliesSystemSettingsChange() async {

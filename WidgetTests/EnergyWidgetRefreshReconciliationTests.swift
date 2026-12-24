@@ -2,10 +2,7 @@ import XCTest
 
 final class EnergyWidgetRefreshReconciliationTests: XCTestCase {
   func testFailedRefreshUsesNewerConcurrentAppSnapshotAsCurrent() throws {
-    let suiteName = "BruceEnergyWidgetTests.\(UUID().uuidString)"
-    let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-    defer { defaults.removePersistentDomain(forName: suiteName) }
-    let store = try XCTUnwrap(HomeEnergyWidgetSnapshotStore(defaults: defaults))
+    let store = try XCTUnwrap(HomeEnergyWidgetSnapshotStore(defaults: InMemoryPreferences()))
     let cached = snapshot(capturedAt: Date(timeIntervalSince1970: 1_000))
     let appPublication = snapshot(capturedAt: Date(timeIntervalSince1970: 2_000))
     try store.save(cached, writer: .widget)
@@ -21,10 +18,7 @@ final class EnergyWidgetRefreshReconciliationTests: XCTestCase {
   }
 
   func testMissingCredentialsCannotPromoteCachedSnapshotToCurrent() throws {
-    let suiteName = "BruceEnergyWidgetTests.\(UUID().uuidString)"
-    let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-    defer { defaults.removePersistentDomain(forName: suiteName) }
-    let store = try XCTUnwrap(HomeEnergyWidgetSnapshotStore(defaults: defaults))
+    let store = try XCTUnwrap(HomeEnergyWidgetSnapshotStore(defaults: InMemoryPreferences()))
     let newerOldHomeSnapshot = snapshot(capturedAt: Date(timeIntervalSince1970: 2_000))
     try store.save(newerOldHomeSnapshot, writer: .app)
 

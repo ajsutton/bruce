@@ -9,7 +9,7 @@ final class BruceVoiceDirectory {
   }
 
   private static let storageKey = "voiceServers"
-  private let defaults: UserDefaults?
+  private let defaults: (any PreferenceValues)?
   private let makeClient: (BruceVoiceServer) -> any OpenClawVoiceServing
   private let logger = Logger(subsystem: "net.symphonious.bruce", category: "VoiceDirectory")
   private var clients: [String: any OpenClawVoiceServing] = [:]
@@ -19,7 +19,7 @@ final class BruceVoiceDirectory {
   var onChange: (() -> Void)?
 
   init(
-    servers: [BruceVoiceServer], defaults: UserDefaults? = nil,
+    servers: [BruceVoiceServer], defaults: (any PreferenceValues)? = nil,
     makeClient: @escaping (BruceVoiceServer) -> any OpenClawVoiceServing
   ) {
     self.defaults = defaults

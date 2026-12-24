@@ -134,10 +134,8 @@ final class AirConditionerModeSelectionTests: XCTestCase {
     await finish(fixture)
   }
 
-  func testOffSelectionSurvivesStoreRecreationAndSignOutWithoutCrossingServers() async throws {
-    let name = "AirConditionerModeSelectionTests.\(UUID())"
-    let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
-    defer { defaults.removePersistentDomain(forName: name) }
+  func testOffSelectionSurvivesStoreRecreationAndSignOutWithoutCrossingServers() async {
+    let defaults = InMemoryPreferences()
     let original = await start(reading: reading(), defaults: defaults, serverID: "home")
     await original.store.setMode(.heating, for: original.reading)
     await finish(original)
@@ -154,10 +152,8 @@ final class AirConditionerModeSelectionTests: XCTestCase {
     await finish(restored)
   }
 
-  func testConfirmedModeSurvivesStoreRecreationWhileTheAirConditionerIsOff() async throws {
-    let name = "AirConditionerModeSelectionTests.\(UUID())"
-    let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
-    defer { defaults.removePersistentDomain(forName: name) }
+  func testConfirmedModeSurvivesStoreRecreationWhileTheAirConditionerIsOff() async {
+    let defaults = InMemoryPreferences()
     let original = await start(
       reading: reading(mode: .heating), defaults: defaults, serverID: "home")
     await finish(original)
@@ -180,7 +176,7 @@ extension AirConditionerModeSelectionTests {
   private func start(
     reading: HomeAssistantTemperatureReading,
     controller: (any HomeAssistantClimateControlling)? = nil,
-    defaults: UserDefaults? = nil, serverID: String? = nil
+    defaults: InMemoryPreferences? = nil, serverID: String? = nil
   ) async -> Fixture {
     let loader = ControlledTemperatureLoader(requestCount: 1)
     let recording = RecordingClimateController()

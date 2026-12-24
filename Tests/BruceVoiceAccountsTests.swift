@@ -79,9 +79,7 @@ final class BruceVoiceAccountsTests: XCTestCase {
   }
 
   func testRemovingTheMigratedServerPersistsEvenWhenTheAccountListIsEmpty() async throws {
-    let name = "BruceVoiceAccountsTests." + UUID().uuidString
-    let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
-    defer { defaults.removePersistentDomain(forName: name) }
+    let defaults = InMemoryPreferences()
     let makeDirectory = {
       BruceVoiceDirectory(servers: BruceVoiceServer.defaults, defaults: defaults) { _ in
         VoiceClientDouble()
@@ -96,10 +94,8 @@ final class BruceVoiceAccountsTests: XCTestCase {
     XCTAssertTrue(makeDirectory().accounts.isEmpty)
   }
 
-  func testInvalidStoredServerIsReportedWithoutReintroducingTheOldDefault() throws {
-    let name = "BruceVoiceAccountsTests." + UUID().uuidString
-    let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
-    defer { defaults.removePersistentDomain(forName: name) }
+  func testInvalidStoredServerIsReportedWithoutReintroducingTheOldDefault() {
+    let defaults = InMemoryPreferences()
     let stored = Data(#"[{"origin":"http://gateway.example","kind":"gateway"}]"#.utf8)
     defaults.set(stored, forKey: "voiceServers")
     let servers = BruceVoiceServer.defaults

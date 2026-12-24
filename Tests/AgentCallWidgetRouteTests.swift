@@ -74,9 +74,7 @@
     }
 
     func testClearingTheWidgetRosterRevokesPreviouslyIssuedLinks() throws {
-      let suite = UUID().uuidString
-      let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-      defer { defaults.removePersistentDomain(forName: suite) }
+      let defaults = InMemoryPreferences()
       let agents = [AgentCallWidgetRoster.Agent(id: "family", name: "Family")]
       XCTAssertTrue(AgentCallWidgetRoster.publish(agents, to: defaults))
       let roster = try XCTUnwrap(AgentCallWidgetRoster.load(from: defaults))

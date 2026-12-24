@@ -7,9 +7,9 @@ struct HomeEnergyWidgetSnapshotStore {
   }
 
   private static let snapshotKeyPrefix = "homeEnergyWidgetSnapshot"
-  private let defaults: UserDefaults
+  private let defaults: any PreferenceValues
 
-  init?(defaults: UserDefaults? = BruceSharedContainer.defaults()) {
+  init?(defaults: (any PreferenceValues)? = BruceSharedContainer.defaults()) {
     guard let defaults else { return nil }
     self.defaults = defaults
   }

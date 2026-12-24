@@ -148,11 +148,8 @@ final class HomeEnergyWidgetSnapshotTests: XCTestCase {
 }
 
 extension HomeEnergyWidgetSnapshotTests {
-  func testStoreRoundTripsSnapshotInSharedDefaults() throws {
-    let suiteName = "BruceTests.\(UUID().uuidString)"
-    let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-    defer { defaults.removePersistentDomain(forName: suiteName) }
-    let store = try XCTUnwrap(HomeEnergyWidgetSnapshotStore(defaults: defaults))
+  func testStoreRoundTripsSnapshot() throws {
+    let store = try XCTUnwrap(HomeEnergyWidgetSnapshotStore(defaults: InMemoryPreferences()))
     let snapshot = makeSnapshot(capturedAt: Date(timeIntervalSince1970: 2_000))
 
     try store.save(snapshot, writer: .app)
@@ -183,10 +180,7 @@ extension HomeEnergyWidgetSnapshotTests {
   }
 
   func testStoreKeepsTheNewestSnapshotAcrossAppAndWidgetWriters() throws {
-    let suiteName = "BruceTests.\(UUID().uuidString)"
-    let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-    defer { defaults.removePersistentDomain(forName: suiteName) }
-    let store = try XCTUnwrap(HomeEnergyWidgetSnapshotStore(defaults: defaults))
+    let store = try XCTUnwrap(HomeEnergyWidgetSnapshotStore(defaults: InMemoryPreferences()))
     let newer = makeSnapshot(capturedAt: Date(timeIntervalSince1970: 2_000))
     let older = makeSnapshot(capturedAt: Date(timeIntervalSince1970: 1_000))
 
@@ -198,10 +192,7 @@ extension HomeEnergyWidgetSnapshotTests {
   }
 
   func testStoreFindsNewerAppSnapshotAfterWidgetRefreshStarts() throws {
-    let suiteName = "BruceTests.\(UUID().uuidString)"
-    let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-    defer { defaults.removePersistentDomain(forName: suiteName) }
-    let store = try XCTUnwrap(HomeEnergyWidgetSnapshotStore(defaults: defaults))
+    let store = try XCTUnwrap(HomeEnergyWidgetSnapshotStore(defaults: InMemoryPreferences()))
     let cached = makeSnapshot(capturedAt: Date(timeIntervalSince1970: 1_000))
     let appPublication = makeSnapshot(capturedAt: Date(timeIntervalSince1970: 2_000))
     try store.save(cached, writer: .widget)
@@ -215,10 +206,7 @@ extension HomeEnergyWidgetSnapshotTests {
   }
 
   func testStoreOnlyReturnsSnapshotsForTheConnectedHome() throws {
-    let suiteName = "BruceTests.\(UUID().uuidString)"
-    let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-    defer { defaults.removePersistentDomain(forName: suiteName) }
-    let store = try XCTUnwrap(HomeEnergyWidgetSnapshotStore(defaults: defaults))
+    let store = try XCTUnwrap(HomeEnergyWidgetSnapshotStore(defaults: InMemoryPreferences()))
     let oldHome = makeSnapshot(capturedAt: Date(timeIntervalSince1970: 2_000))
 
     try store.save(oldHome, writer: .app)
@@ -228,9 +216,7 @@ extension HomeEnergyWidgetSnapshotTests {
   }
 
   func testStoreReportsCorruptSnapshots() throws {
-    let suiteName = "BruceTests.\(UUID().uuidString)"
-    let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-    defer { defaults.removePersistentDomain(forName: suiteName) }
+    let defaults = InMemoryPreferences()
     let store = try XCTUnwrap(HomeEnergyWidgetSnapshotStore(defaults: defaults))
     defaults.set(Data("not-json".utf8), forKey: "homeEnergyWidgetSnapshot.app")
 
@@ -238,10 +224,7 @@ extension HomeEnergyWidgetSnapshotTests {
   }
 
   func testStoreLoadsAppSnapshotWhenWidgetSnapshotIsNewer() throws {
-    let suiteName = "BruceTests.\(UUID().uuidString)"
-    let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-    defer { defaults.removePersistentDomain(forName: suiteName) }
-    let store = try XCTUnwrap(HomeEnergyWidgetSnapshotStore(defaults: defaults))
+    let store = try XCTUnwrap(HomeEnergyWidgetSnapshotStore(defaults: InMemoryPreferences()))
     let appSnapshot = makeSnapshot(capturedAt: Date(timeIntervalSince1970: 1_000))
     let widgetSnapshot = makeSnapshot(capturedAt: Date(timeIntervalSince1970: 2_000))
     try store.save(appSnapshot, writer: .app)
@@ -255,10 +238,7 @@ extension HomeEnergyWidgetSnapshotTests {
   }
 
   func testPublisherReloadsOnlyWhenDisplayedReadingsChange() throws {
-    let suiteName = "BruceTests.\(UUID().uuidString)"
-    let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-    defer { defaults.removePersistentDomain(forName: suiteName) }
-    let store = try XCTUnwrap(HomeEnergyWidgetSnapshotStore(defaults: defaults))
+    let store = try XCTUnwrap(HomeEnergyWidgetSnapshotStore(defaults: InMemoryPreferences()))
     var reloadCount = 0
     let publisher = HomeEnergyWidgetSnapshotPublisher(
       store: store,

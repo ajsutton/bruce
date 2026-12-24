@@ -34,7 +34,7 @@ struct BruceHomeAssistantDependencies {
       ),
       controller: context.apiClient,
       historyStore: ClimateHistoryStore(source: context.states, loader: context.apiClient),
-      modeDefaults: .standard
+      modeDefaults: UserDefaults.standard
     )
     self.chargingStore = chargingStore
     self.garageDoorStore = garageDoorStore

@@ -29,7 +29,9 @@
       self.ticket = ticket
     }
 
-    static func load(from defaults: UserDefaults? = BruceSharedContainer.defaults()) -> Self? {
+    static func load(from defaults: (any PreferenceValues)? = BruceSharedContainer.defaults())
+      -> Self?
+    {
       guard let data = defaults?.data(forKey: storageKey) else { return nil }
       do {
         return try JSONDecoder().decode(Self.self, from: data)
@@ -41,7 +43,7 @@
 
     /// Returns whether WidgetKit needs a new timeline.
     static func publish(
-      _ agents: [Agent], to defaults: UserDefaults? = BruceSharedContainer.defaults()
+      _ agents: [Agent], to defaults: (any PreferenceValues)? = BruceSharedContainer.defaults()
     )
       -> Bool
     {

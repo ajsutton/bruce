@@ -45,7 +45,7 @@ final class HomeAssistantTemperatureStore: ObservableObject {
     loader: any HomeAssistantTemperatureLoading,
     controller: (any HomeAssistantClimateControlling)? = nil,
     historyStore: ClimateHistoryStore? = nil,
-    modeDefaults: UserDefaults? = nil,
+    modeDefaults: (any PreferenceValues)? = nil,
     now: @escaping @Sendable () -> Date = Date.init,
     confirmationTimeout: Duration = .seconds(5),
     sleep: @escaping @Sendable (Duration) async throws -> Void = {

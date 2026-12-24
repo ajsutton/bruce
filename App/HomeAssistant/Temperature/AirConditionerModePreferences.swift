@@ -2,10 +2,10 @@ import Foundation
 
 @MainActor
 struct AirConditionerModePreferences {
-  private let defaults: UserDefaults?
+  private let defaults: (any PreferenceValues)?
   private(set) var server: HomeAssistantServerIdentity?
 
-  init(defaults: UserDefaults? = nil) {
+  init(defaults: (any PreferenceValues)? = nil) {
     self.defaults = defaults
   }
 
