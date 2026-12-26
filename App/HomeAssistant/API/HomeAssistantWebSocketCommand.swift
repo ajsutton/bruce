@@ -29,6 +29,17 @@ struct HomeAssistantWebSocketCommand: Sendable {
     self.fields = fields
   }
 
+  var canReadDuringSynchronization: Bool {
+    switch type {
+    case "config/entity_registry/list", "config/device_registry/list", "config/area_registry/list",
+      "config/floor_registry/list", "config/label_registry/list",
+      "recorder/statistic_during_period",
+      "recorder/statistics_during_period":
+      true
+    default: false
+    }
+  }
+
   func data(id: Int) throws -> Data {
     var object: [String: Any] = ["id": id, "type": type]
     switch fields {
@@ -54,4 +65,15 @@ struct HomeAssistantWebSocketCommand: Sendable {
 
 protocol HomeAssistantWebSocketCommanding: Sendable {
   func perform(_ command: HomeAssistantWebSocketCommand) async throws -> Data
+  func performBatch(_ commands: [HomeAssistantWebSocketCommand]) async throws -> [Data]
+}
+
+extension HomeAssistantWebSocketCommanding {
+  func performBatch(_ commands: [HomeAssistantWebSocketCommand]) async throws -> [Data] {
+    var responses: [Data] = []
+    for command in commands {
+      responses.append(try await perform(command))
+    }
+    return responses
+  }
 }

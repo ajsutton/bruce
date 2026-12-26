@@ -53,6 +53,10 @@ Consumer intent ends only when one of these is true:
   policy; or
 - the owning app process terminates.
 
+On iOS, the inactive transition into the foreground permits a connection to start before
+activation. A transition away from the active scene and entering the background suspend transport
+work so returning after a network change revalidates the connection.
+
 Runnable transport intent additionally requires ready credentials. Missing or definitively
 rejected credentials suspend transport work and may leave consumer intent waiting for credentials;
 they do not pretend that a transport can connect.
@@ -328,7 +332,9 @@ The last known value and its freshness are separate facts.
   feature signed out/unavailable according to its presentation contract.
 - Do not present a successful REST `/api/` response, an open socket, or an `auth_ok` as proof that
   feature data is updating.
-- Return to live only after replacement subscriptions and snapshot reconciliation succeed.
+- Return to live only after replacement subscriptions and snapshot reconciliation succeed. Load
+  the initial snapshot using the authenticated socket where supported. Preserve a validated HTTP
+  fallback when the socket cannot deliver the snapshot.
 - Once the state-change subscription and current snapshot are reconciled, publish available state
   data with synchronizing freshness while other logical subscriptions are pending. State-only
   readouts can use these current values; registry-dependent displays continue updating until their

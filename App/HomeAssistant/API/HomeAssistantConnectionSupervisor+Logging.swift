@@ -18,6 +18,12 @@ extension HomeAssistantConnectionSupervisor {
     )
   }
 
+  func logSnapshotFallback(reason: String) {
+    HomeAssistantConnectionLog.logger.info(
+      "snapshot fallback transport=rest reason=\(reason, privacy: .public)"
+    )
+  }
+
   func logSubscriptionRetry(eventType: String, failureCount: Int, delay: Duration) {
     HomeAssistantConnectionLog.logger.info(
       "subscription retry eventType=\(eventType, privacy: .public) attempt=\(failureCount, privacy: .public) delay=\(String(describing: delay), privacy: .public)"

@@ -32,6 +32,59 @@ final class ConnectionSupervisorCommandTests: XCTestCase {
     await probe.cancel()
   }
 
+  func testRegistryBatchSendsAllReadsBeforeAnyResponseAndPreservesOrder() async throws {
+    let fixture = SupervisorFixture(snapshotValues: [21])
+    try await fixture.install()
+    let connection = ScriptedHomeAssistantConnection(blocksCommands: true)
+    let supervisor = fixture.makeSupervisor(
+      connector: ScriptedHomeAssistantConnector(connections: [connection]))
+    let probe = AsyncThrowingStreamTestProbe(await supervisor.stateUpdates())
+    await fulfillment(of: [probe.received(at: 0)], timeout: 5)
+    let sent = (0..<3).map { connection.commandSent(at: $0) }
+    let commands = ["entity", "device", "area"].map {
+      HomeAssistantWebSocketCommand(type: "config/\($0)_registry/list")
+    }
+    let request = Task { try await supervisor.performBatch(commands) }
+    await fulfillment(of: sent, timeout: 5)
+    let ids = connection.commandIDs
+    for id in ids.reversed() { connection.completeCommand(id: id) }
+    let responses = try await request.value
+    XCTAssertEqual(responses.count, 3)
+    let commandTypes = connection.commandTypes
+    let expectedIDs = try commands.map { command in
+      ids[try XCTUnwrap(commandTypes.firstIndex(of: command.type))]
+    }
+    XCTAssertEqual(try responses.map(responseID), expectedIDs)
+    await probe.cancel()
+  }
+
+  func testRegistryReadCompletesDuringPartialSynchronization()
+    async throws
+  {
+    let fixture = SupervisorFixture(snapshotValues: [21])
+    try await fixture.install()
+    let connection = ScriptedHomeAssistantConnection(
+      blocksSubscriptions: true, blocksCommands: true)
+    let supervisor = fixture.makeSupervisor(
+      connector: ScriptedHomeAssistantConnector(connections: [connection]))
+    let probe = AsyncThrowingStreamTestProbe(await supervisor.stateUpdates())
+    await fulfillment(of: [connection.subscriptionsSent], timeout: 5)
+    for id in 1...5 { connection.completeCommand(id: id) }
+    await fulfillment(of: [probe.received(at: 0)], timeout: 5)
+    XCTAssertEqual(try probe.value(at: 0).phase, .synchronizing)
+    let registry = HomeAssistantWebSocketCommand(type: "config/entity_registry/list")
+    let read = Task { try await supervisor.perform(registry) }
+    await fulfillment(of: [connection.commandSent(at: 0)], timeout: 5)
+    connection.completeCommand(id: try XCTUnwrap(connection.commandIDs.first), result: "[]")
+    _ = try await read.value
+    let state = await supervisor.state
+    XCTAssertEqual(state, .synchronizing)
+    connection.completeCommand(id: 6)
+    await fulfillment(of: [probe.received(at: 1)], timeout: 5)
+    XCTAssertEqual(try probe.value(at: 1).phase, .live)
+    await probe.cancel()
+  }
+
   func testCancelledCommandIgnoresLateResponse() async throws {
     let fixture = SupervisorFixture(snapshotValues: [21])
     try await fixture.install()

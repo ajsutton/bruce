@@ -36,9 +36,11 @@ actor HomeAssistantConnectionSupervisor: HomeAssistantStateLoading {
   var registryGeneration = UUID()
   var liveSequence = 0
   var hasSynchronizedState = false
+  var requiresRESTSnapshot = false
   var refreshedCredentialGeneration: Int?
   var requiresUserAction = false
   var terminalError: (any Error)?
+  var foregroundResumeStartedAt: TimeInterval?
   var phaseStartedAt: TimeInterval
   var lastSuccessfulEventAt: TimeInterval?
   var acceleratedReplacementPending = false
@@ -167,6 +169,7 @@ actor HomeAssistantConnectionSupervisor: HomeAssistantStateLoading {
       lastFailedURL = nil
       terminallyFailedURLs = []
       hasSynchronizedState = false
+      requiresRESTSnapshot = false
       refreshedCredentialGeneration = nil
       requiresUserAction = false
       terminalError = nil
@@ -225,7 +228,7 @@ actor HomeAssistantConnectionSupervisor: HomeAssistantStateLoading {
       reconcileLifecycle(trigger: trigger)
       return
     }
-    if state == .live, trigger != .credentials {
+    if latestUpdate?.hasCurrentStates == true, trigger != .credentials {
       if trigger == .manualRequest {
         publishRefreshing()
       } else {

@@ -2,8 +2,10 @@ import SwiftUI
 
 @MainActor
 enum HomeAssistantRefreshCoordinator {
-  static func shouldObserveUpdates(while scenePhase: ScenePhase) -> Bool {
-    scenePhase == .active
+  static func shouldObserveUpdates(while scenePhase: ScenePhase, isLeavingForeground: Bool = false)
+    -> Bool
+  {
+    scenePhase == .active || (scenePhase == .inactive && !isLeavingForeground)
   }
 
   static func sceneDidChange(

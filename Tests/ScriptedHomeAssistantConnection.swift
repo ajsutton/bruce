@@ -33,12 +33,17 @@ final class ScriptedHomeAssistantConnector:
 final class ScriptedHomeAssistantConnection:
   HomeAssistantWebSocketConnection, @unchecked Sendable
 {
+  let socketSnapshotStarted = XCTestExpectation(description: "WebSocket state snapshot requested")
   let authenticationStarted = XCTestExpectation(description: "Authentication started")
   let subscriptionsSent = XCTestExpectation(description: "All subscription requests sent")
   let pingStarted = XCTestExpectation(description: "Application heartbeat sent")
   let cancelled = XCTestExpectation(description: "Connection cancelled")
   private let lock = NSLock()
   private let authenticationResponse: String
+  private let socketSnapshot: String?
+  private let blocksSocketSnapshot: Bool
+  private var pendingSocketSnapshotID: Int?
+  private var storedSocketSnapshotCount = 0
   private let blocksAuthentication: Bool
   private let respondsToPing: Bool
   private let blocksSubscriptions: Bool
@@ -51,14 +56,18 @@ final class ScriptedHomeAssistantConnection:
   private var continuation: CheckedContinuation<Data, any Error>?
   private var storedSubscriptionCount = 0
   private var storedSubscriptionTypes: [String] = []
+  private var storedSubscriptionIDs: [Int] = []
   private var subscriptionExpectations: [Int: XCTestExpectation] = [:]
   private var storedPingCount = 0
   private var storedCommandIDs: [Int] = []
+  private var storedCommandTypes: [String] = []
   private var commandExpectations: [Int: XCTestExpectation] = [:]
   private var cancellationRequested = false
 
   init(
     authenticationResponse: String = "auth_ok",
+    socketSnapshot: String? = nil,
+    blocksSocketSnapshot: Bool = false,
     initialReceiveError: (any Error)? = nil,
     blocksAuthentication: Bool = false,
     respondsToPing: Bool = true,
@@ -67,6 +76,8 @@ final class ScriptedHomeAssistantConnection:
     commandSendError: (any Error)? = nil
   ) {
     self.authenticationResponse = authenticationResponse
+    self.socketSnapshot = socketSnapshot
+    self.blocksSocketSnapshot = blocksSocketSnapshot
     self.blocksAuthentication = blocksAuthentication
     self.respondsToPing = respondsToPing
     self.blocksSubscriptions = blocksSubscriptions
@@ -77,11 +88,14 @@ final class ScriptedHomeAssistantConnection:
     }
   }
 
+  var socketSnapshotCount: Int { lock.withLock { storedSocketSnapshotCount } }
   var subscriptionCount: Int { lock.withLock { storedSubscriptionCount } }
   var pingCount: Int { lock.withLock { storedPingCount } }
+  var commandTypes: [String] { lock.withLock { storedCommandTypes } }
   var commandIDs: [Int] { lock.withLock { storedCommandIDs } }
   var isCancelled: Bool { lock.withLock { cancellationRequested } }
 
+  var subscriptionIDs: [Int] { lock.withLock { storedSubscriptionIDs } }
   var subscriptionTypes: [String] { lock.withLock { storedSubscriptionTypes } }
 
   func subscriptionSent(at count: Int) -> XCTestExpectation {
@@ -116,6 +130,8 @@ final class ScriptedHomeAssistantConnection:
       try sendSubscription(message)
     case "ping":
       try sendPing(message)
+    case "get_states":
+      try sendSocketSnapshot(message)
     default:
       try sendCommand(message)
     }
@@ -137,6 +153,7 @@ final class ScriptedHomeAssistantConnection:
     let count = lock.withLock {
       storedSubscriptionCount += 1
       storedSubscriptionTypes.append(eventType)
+      storedSubscriptionIDs.append(id)
       subscriptionExpectations.removeValue(forKey: storedSubscriptionCount)?.fulfill()
       return storedSubscriptionCount
     }
@@ -155,13 +172,39 @@ final class ScriptedHomeAssistantConnection:
     }
   }
 
+  private func sendSocketSnapshot(_ message: [String: Any]) throws {
+    guard let id = message["id"] as? Int else { throw HomeAssistantAPIError.invalidResponse }
+    lock.withLock {
+      storedSocketSnapshotCount += 1
+      if blocksSocketSnapshot { pendingSocketSnapshotID = id }
+    }
+    if blocksSocketSnapshot {
+      socketSnapshotStarted.fulfill()
+      return
+    }
+    if let socketSnapshot {
+      completeCommand(id: id, result: socketSnapshot)
+    } else {
+      completeCommand(id: id, success: false)
+    }
+  }
+
+  func completeSocketSnapshot() {
+    let id = lock.withLock {
+      defer { pendingSocketSnapshotID = nil }
+      return pendingSocketSnapshotID
+    }
+    if let id, let socketSnapshot { completeCommand(id: id, result: socketSnapshot) }
+  }
+
   private func sendCommand(_ message: [String: Any]) throws {
-    guard let id = message["id"] as? Int else {
+    guard let id = message["id"] as? Int, let type = message["type"] as? String else {
       throw HomeAssistantAPIError.invalidResponse
     }
     let expectation = lock.withLock {
       let index = storedCommandIDs.count
       storedCommandIDs.append(id)
+      storedCommandTypes.append(type)
       return commandExpectations[index]
     }
     expectation?.fulfill()

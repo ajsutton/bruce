@@ -24,12 +24,22 @@ final class HomeAssistantPresentationTests: XCTestCase {
     XCTAssertTrue(refreshedLocalPreferences)
   }
 
-  func testInactiveSceneSuspendsUpdatesByDefault() {
-    XCTAssertFalse(
+  func testForegroundTransitionStartsObservingBeforeSceneBecomesActive() {
+    XCTAssertTrue(
       HomeAssistantRefreshCoordinator.shouldObserveUpdates(
         while: .inactive
       )
     )
+  }
+
+  func testLeavingForegroundSuspendsBeforeBackgroundToPreserveRouteRevalidation() {
+    XCTAssertFalse(
+      HomeAssistantRefreshCoordinator.shouldObserveUpdates(
+        while: .inactive, isLeavingForeground: true))
+  }
+
+  func testBackgroundSceneSuspendsUpdates() {
+    XCTAssertFalse(HomeAssistantRefreshCoordinator.shouldObserveUpdates(while: .background))
   }
 
   func testActiveSceneObservesUpdates() {

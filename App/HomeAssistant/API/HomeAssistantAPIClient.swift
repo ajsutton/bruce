@@ -142,13 +142,10 @@ struct HomeAssistantAPIClient:
   func loadTemperatureContext(
     sourceGeneration: UUID? = nil
   ) async throws -> HomeAssistantTemperatureContext {
-    let configurationData = try await session.authenticatedGET(path: "api/config")
-    try Task.checkCancellation()
-    let unit = try Self.temperatureUnit(from: configurationData)
-    try Task.checkCancellation()
-    let climateMetadata = try await loadClimateMetadata(
-      sourceGeneration: sourceGeneration
-    )
+    async let configurationData = session.authenticatedGET(path: "api/config")
+    async let metadata = loadClimateMetadata(sourceGeneration: sourceGeneration)
+    let unit = try Self.temperatureUnit(from: await configurationData)
+    let climateMetadata = try await metadata
     try Task.checkCancellation()
     return HomeAssistantTemperatureContext(
       unit: unit,

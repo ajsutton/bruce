@@ -57,8 +57,16 @@ actor HomeAssistantConnectionAttempt {
     try await withHomeAssistantOperationGate(gate: commandGate) {
       let id = try allocateCommandID()
       if let eventType { subscriptions[id] = eventType }
-      try await connection.send(try encode(id))
-      return id
+      do {
+        try await connection.send(try encode(id))
+        return id
+      } catch {
+        if Task.isCancelled || error is CancellationError {
+          cancelResponse(id)
+          throw CancellationError()
+        }
+        throw error
+      }
     }
   }
 

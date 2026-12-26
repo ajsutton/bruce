@@ -29,6 +29,7 @@ extension HomeAssistantConnectionSupervisor {
     guard
       !acceleratedReplacementPending,
       state == .live || state == .backingOff || state == .waitingForConnectivity
+        || (state == .synchronizing && latestUpdate?.hasCurrentStates == true)
     else { return }
     acceleratedReplacementPending = true
     requestReplacement(trigger: .wakeHint)

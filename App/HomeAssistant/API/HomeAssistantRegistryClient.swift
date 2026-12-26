@@ -42,19 +42,21 @@ struct HomeAssistantRegistryClient:
   }
 
   func loadClimateMetadata() async throws -> [String: HomeAssistantClimateMetadata] {
-    let entities: [HomeAssistantRegistryEntity] = try await request("config/entity_registry/list")
-    let devices: [HomeAssistantRegistryDevice] = try await request("config/device_registry/list")
-    let areas: [HomeAssistantRegistryArea] = try await request("config/area_registry/list")
-    let floors: [HomeAssistantRegistryFloor] = try await request("config/floor_registry/list")
-    let labels: [HomeAssistantRegistryLabel] = try await request("config/label_registry/list")
+    var responses = try await requestRegistries(["entity", "device", "area", "floor", "label"])
+    let entities: [HomeAssistantRegistryEntity] = try registryResult(responses.next())
+    let devices: [HomeAssistantRegistryDevice] = try registryResult(responses.next())
+    let areas: [HomeAssistantRegistryArea] = try registryResult(responses.next())
+    let floors: [HomeAssistantRegistryFloor] = try registryResult(responses.next())
+    let labels: [HomeAssistantRegistryLabel] = try registryResult(responses.next())
     return Self.climateMetadata(
       entities: entities, devices: devices, areas: areas, floors: floors, labels: labels
     )
   }
 
   func loadGarageDoorRegistry() async throws -> HomeAssistantGarageDoorRegistry {
-    let entities: [HomeAssistantRegistryEntity] = try await request("config/entity_registry/list")
-    let devices: [HomeAssistantRegistryDevice] = try await request("config/device_registry/list")
+    var responses = try await requestRegistries(["entity", "device"])
+    let entities: [HomeAssistantRegistryEntity] = try registryResult(responses.next())
+    let devices: [HomeAssistantRegistryDevice] = try registryResult(responses.next())
     return Self.garageDoorRegistry(entities: entities, devices: devices)
   }
 
@@ -167,10 +169,16 @@ struct HomeAssistantRegistryClient:
     return Int(identifier.dropFirst(prefix.count)) != nil
   }
 
-  private func request<Result: Decodable>(
-    _ type: String
-  ) async throws -> Result {
-    let data = try await commands.perform(HomeAssistantWebSocketCommand(type: type))
+  private func requestRegistries(_ registries: [String]) async throws -> IndexingIterator<[Data]> {
+    let responses = try await commands.performBatch(
+      registries.map {
+        HomeAssistantWebSocketCommand(type: "config/\($0)_registry/list")
+      })
+    return responses.makeIterator()
+  }
+
+  private func registryResult<Result: Decodable>(_ data: Data?) throws -> Result {
+    guard let data else { throw HomeAssistantAPIError.invalidResponse }
     let response = try decode(
       HomeAssistantWebSocketResult<Result>.self,
       from: data

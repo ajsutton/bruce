@@ -35,6 +35,8 @@ private final class URLSessionWebSocketConnection:
 
   init(task: URLSessionWebSocketTask) {
     self.task = task
+    // get_states can be substantially larger than an individual state event.
+    task.maximumMessageSize = 16 * 1024 * 1024
     task.resume()
   }
 
@@ -46,13 +48,20 @@ private final class URLSessionWebSocketConnection:
   }
 
   func receive() async throws -> Data {
-    switch try await task.receive() {
-    case .data(let data):
-      return data
-    case .string(let text):
-      return Data(text.utf8)
-    @unknown default:
-      throw HomeAssistantAPIError.invalidResponse
+    do {
+      switch try await task.receive() {
+      case .data(let data):
+        return data
+      case .string(let text):
+        return Data(text.utf8)
+      @unknown default:
+        throw HomeAssistantAPIError.invalidResponse
+      }
+    } catch {
+      if task.closeCode == .messageTooBig {
+        throw URLError(.dataLengthExceedsMaximum)
+      }
+      throw error
     }
   }
 

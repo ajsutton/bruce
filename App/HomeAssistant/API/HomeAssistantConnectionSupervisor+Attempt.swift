@@ -131,14 +131,8 @@ extension HomeAssistantConnectionSupervisor {
     _ context: HomeAssistantAttemptContext,
     lifecycleID: UUID
   ) async throws -> HomeAssistantSynchronizedAttempt {
-    try await session.rememberSuccessfulWebSocketAccess(context.access)
-    try validateCurrent(
-      lifecycleID: lifecycleID,
-      access: context.access,
-      attemptID: context.id
-    )
     let synchronizationStartedAt = clock.now()
-    let loadedStates = try await loadSnapshot(for: context)
+    let loadedStates = try await loadInitialSnapshot(for: context, lifecycleID: lifecycleID)
     var snapshot = try HomeAssistantStateReconciler.mergedSnapshot(
       loadedStates,
       previousStates: latestSnapshot.orderedStates,
@@ -170,6 +164,11 @@ extension HomeAssistantConnectionSupervisor {
       context: context,
       lifecycleID: lifecycleID
     )
+    logMilestone("stateReady", startedAt: context.startedAt)
+    if let resumedAt = foregroundResumeStartedAt {
+      logMilestone("foregroundStateReady", startedAt: resumedAt)
+      foregroundResumeStartedAt = nil
+    }
     if events.subscriptionsReady {
       startStabilityTimer(lifecycleID: lifecycleID, attemptID: context.id)
       logMilestone("becomeLive", startedAt: context.startedAt)
@@ -180,18 +179,6 @@ extension HomeAssistantConnectionSupervisor {
       snapshot: snapshot,
       generation: generation
     )
-  }
-
-  private func loadSnapshot(
-    for context: HomeAssistantAttemptContext
-  ) async throws -> [HomeAssistantState] {
-    let apiClient = apiClient
-    return try await withPhaseDeadline {
-      try await apiClient.loadHomeAssistantStates()
-    } onTimeout: {
-      await context.attempt.finish(throwing: URLError(.timedOut))
-      context.connection.cancel()
-    }
   }
 
   private func consumeEvents(

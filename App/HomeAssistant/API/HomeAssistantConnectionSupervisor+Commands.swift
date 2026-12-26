@@ -8,11 +8,11 @@ extension HomeAssistantConnectionSupervisor: HomeAssistantWebSocketCommanding {
       activeCommandCount -= 1
       reconcileLifecycle(trigger: .consumerIntent)
     }
-    if state != .live {
+    if !canPerform(command) {
       try await requireFreshLiveData()
     }
     guard
-      state == .live,
+      canPerform(command),
       let connection = currentConnection,
       let attempt = currentAttempt
     else { throw HomeAssistantAPIError.staleOperation }
@@ -21,6 +21,8 @@ extension HomeAssistantConnectionSupervisor: HomeAssistantWebSocketCommanding {
     let id: Int
     do {
       id = try await attempt.sendCommand(over: connection) { try command.data(id: $0) }
+    } catch is CancellationError {
+      throw CancellationError()
     } catch {
       if runningLifecycleID == lifecycleID, currentAttempt?.id == attemptID {
         await attempt.finish(throwing: error)
@@ -39,4 +41,21 @@ extension HomeAssistantConnectionSupervisor: HomeAssistantWebSocketCommanding {
     }
     return response
   }
+  func performBatch(_ commands: [HomeAssistantWebSocketCommand]) async throws -> [Data] {
+    try await withThrowingTaskGroup(of: (Int, Data).self) { group in
+      for (index, command) in commands.enumerated() {
+        group.addTask { (index, try await self.perform(command)) }
+      }
+      var responses = [Data?](repeating: nil, count: commands.count)
+      for try await (index, response) in group { responses[index] = response }
+      return responses.compactMap { $0 }
+    }
+  }
+
+  private func canPerform(_ command: HomeAssistantWebSocketCommand) -> Bool {
+    state == .live
+      || (state == .synchronizing && latestUpdate?.phase == .synchronizing
+        && command.canReadDuringSynchronization)
+  }
+
 }

@@ -46,7 +46,7 @@ final class ConnectionSupervisorSubscriptionTests: XCTestCase {
     clock.resume(.milliseconds(250), advancingBy: 0.25)
     await fulfillment(of: [connection.subscriptionSent(at: 7)], timeout: 5)
     XCTAssertEqual(connection.subscriptionTypes.last, "label_registry_updated")
-    connection.completeCommand(id: 7)
+    connection.completeCommand(id: try XCTUnwrap(connection.subscriptionIDs.last))
     await fulfillment(of: [probe.received(at: 2)], timeout: 5)
     let recovered = try probe.value(at: 2)
     XCTAssertEqual(recovered.phase, .live)
@@ -74,7 +74,7 @@ final class ConnectionSupervisorSubscriptionTests: XCTestCase {
     clock.resume(.milliseconds(250), advancingBy: 0.25)
     await fulfillment(of: [connection.subscriptionSent(at: 7)], timeout: 5)
     XCTAssertEqual(connection.subscriptionTypes.last, "state_changed")
-    connection.completeCommand(id: 7)
+    connection.completeCommand(id: try XCTUnwrap(connection.subscriptionIDs.last))
     await fulfillment(of: [probe.received(at: 0)], timeout: 5)
     XCTAssertEqual(try probe.value(at: 0).phase, .live)
     XCTAssertEqual(fixture.apiLoader.requests.count, 1)
@@ -133,6 +133,29 @@ final class ConnectionSupervisorSubscriptionTests: XCTestCase {
     XCTAssertEqual(replacement.subscriptionCount, 6)
     XCTAssertEqual(connector.connectionCount, 2)
     XCTAssertEqual(fixture.apiLoader.requests.count, 2)
+    await probe.cancel()
+  }
+
+  func testWakeDuringPartialSynchronizationInvalidatesCurrentDataAndReplacesSocket() async throws {
+    let fixture = SupervisorFixture(snapshotValues: [21, 23])
+    try await fixture.install()
+    let first = ScriptedHomeAssistantConnection(blocksSubscriptions: true)
+    let replacement = ScriptedHomeAssistantConnection(blocksAuthentication: true)
+    let connector = ScriptedHomeAssistantConnector(connections: [first, replacement])
+    let supervisor = fixture.makeSupervisor(connector: connector)
+    let probe = AsyncThrowingStreamTestProbe(await supervisor.stateUpdates())
+    await fulfillment(of: [first.subscriptionsSent], timeout: 5)
+    for id in 1...5 { first.completeCommand(id: id) }
+    await fulfillment(of: [probe.received(at: 0)], timeout: 5)
+    XCTAssertEqual(try probe.value(at: 0).phase, .synchronizing)
+    await supervisor.receiveWakeHint()
+    await fulfillment(
+      of: [probe.received(at: 1), first.cancelled, replacement.authenticationStarted], timeout: 5)
+    XCTAssertEqual(try probe.value(at: 1).phase, .reconnecting)
+    replacement.completeAuthentication()
+    await fulfillment(of: [probe.received(at: 2)], timeout: 5)
+    XCTAssertEqual(try probe.value(at: 2).phase, .live)
+    XCTAssertEqual(connector.connectionCount, 2)
     await probe.cancel()
   }
 

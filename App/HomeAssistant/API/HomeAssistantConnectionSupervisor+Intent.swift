@@ -21,10 +21,12 @@ extension HomeAssistantConnectionSupervisor {
     guard isApplicationActive != isActive else { return }
     isApplicationActive = isActive
     if isActive {
+      foregroundResumeStartedAt = clock.now()
       lastFailedURL = nil
       terminallyFailedURLs = []
       requestReplacement(trigger: .appActivity)
     } else {
+      foregroundResumeStartedAt = nil
       publishReconnecting()
       stopCurrentLifecycle(restartWhenRunnable: false)
       transition(to: .suspended, trigger: .appActivity)

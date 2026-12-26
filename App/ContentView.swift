@@ -7,6 +7,7 @@ struct ContentView: View {
     @Environment(\.openSettings) private var openSettings
   #else
     @State private var voicePresenterID = UUID()
+    @State private var isLeavingForeground = false
     @AppStorage(BrucePanel.storageKey) private var selectedPanel = BrucePanel.climate
     @Environment(\.bruceVoiceStore) private var voiceStore
     @EnvironmentObject private var sceneDelegate: BruceSceneDelegate
@@ -52,11 +53,11 @@ struct ContentView: View {
       .preferredColorScheme(mode.isFullBruce ? .dark : nil)
       .task {
         await modeController.restore()
-        #if os(iOS)
-          await setupStore.restoreSavedConnection()
-        #endif
       }
       #if os(iOS)
+        .task {
+          await setupStore.restoreSavedConnection()
+        }
         .task(id: presentation.access) {
           await homeAssistantCoordinator.synchronize(with: presentation.access)
         }
@@ -66,8 +67,9 @@ struct ContentView: View {
           )
         }
       #endif
-      .onChange(of: scenePhase) { _, newScenePhase in
+      .onChange(of: scenePhase) { oldScenePhase, newScenePhase in
         #if os(iOS)
+          isLeavingForeground = oldScenePhase == .active && newScenePhase == .inactive
           updateVoicePresentation(isPresented: selectedPanel == .voice)
         #endif
         HomeAssistantRefreshCoordinator.sceneDidChange(
@@ -180,9 +182,13 @@ struct ContentView: View {
     )
   }
 
-  private var shouldObserveHomeUpdates: Bool {
-    HomeAssistantRefreshCoordinator.shouldObserveUpdates(while: scenePhase)
-  }
+  #if os(iOS)
+    private var shouldObserveHomeUpdates: Bool {
+      HomeAssistantRefreshCoordinator.shouldObserveUpdates(
+        while: scenePhase, isLeavingForeground: isLeavingForeground
+      )
+    }
+  #endif
 
   private func manageConnection() {
     #if os(macOS)
