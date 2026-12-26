@@ -34,12 +34,14 @@ final class ScriptedHomeAssistantConnection:
   HomeAssistantWebSocketConnection, @unchecked Sendable
 {
   let authenticationStarted = XCTestExpectation(description: "Authentication started")
+  let subscriptionsSent = XCTestExpectation(description: "All subscription requests sent")
   let pingStarted = XCTestExpectation(description: "Application heartbeat sent")
   let cancelled = XCTestExpectation(description: "Connection cancelled")
   private let lock = NSLock()
   private let authenticationResponse: String
   private let blocksAuthentication: Bool
   private let respondsToPing: Bool
+  private let blocksSubscriptions: Bool
   private let blocksCommands: Bool
   private let commandSendError: (any Error)?
   private var pendingAuthentication = false
@@ -58,12 +60,14 @@ final class ScriptedHomeAssistantConnection:
     initialReceiveError: (any Error)? = nil,
     blocksAuthentication: Bool = false,
     respondsToPing: Bool = true,
+    blocksSubscriptions: Bool = false,
     blocksCommands: Bool = false,
     commandSendError: (any Error)? = nil
   ) {
     self.authenticationResponse = authenticationResponse
     self.blocksAuthentication = blocksAuthentication
     self.respondsToPing = respondsToPing
+    self.blocksSubscriptions = blocksSubscriptions
     self.blocksCommands = blocksCommands
     self.commandSendError = commandSendError
     if let initialReceiveError {
@@ -117,8 +121,12 @@ final class ScriptedHomeAssistantConnection:
     guard let id = message["id"] as? Int else {
       throw HomeAssistantAPIError.invalidResponse
     }
-    lock.withLock { storedSubscriptionCount += 1 }
-    yield(#"{"id":\#(id),"type":"result","success":true,"result":null}"#)
+    let count = lock.withLock {
+      storedSubscriptionCount += 1
+      return storedSubscriptionCount
+    }
+    if !blocksSubscriptions { completeCommand(id: id) }
+    if blocksSubscriptions, count == 6 { subscriptionsSent.fulfill() }
   }
 
   private func sendPing(_ message: [String: Any]) throws {

@@ -73,36 +73,41 @@ extension HomeAssistantConnectionSupervisor {
     trigger: HomeAssistantConnectionTrigger
   ) async throws -> HomeAssistantAttemptContext {
     let attemptStartedAt = clock.now()
+    currentConnection = nil
+    currentAttempt = nil
+    currentAccess = nil
     let accesses = try await session.authenticatedWebSocketAccesses()
-    let access = try preferredAccess(from: accesses)
-    try validateCurrent(lifecycleID: lifecycleID, access: access)
+    guard let first = accesses.first else { throw HomeAssistantAPIError.invalidServerURL }
+    try validateCurrent(lifecycleID: lifecycleID, access: first)
     acceleratedReplacementPending = false
     transition(to: .connecting, trigger: trigger)
-
-    let connection = connector.connect(to: access.url)
+    let attemptID = UUID()
+    transition(to: .authenticating, trigger: .authentication)
+    let route = try await selectAuthenticatedRoute(
+      from: accesses,
+      lifecycleID: lifecycleID
+    )
+    let access = route.access
+    let connection = route.connection
     currentConnection = connection
     currentAccess = access
-    let attemptID = UUID()
+    do {
+      try validateCurrent(lifecycleID: lifecycleID, access: access)
+      try await session.validateWebSocketAccess(access)
+      try validateCurrent(lifecycleID: lifecycleID, access: access)
+    } catch {
+      connection.cancel()
+      throw error
+    }
     let attempt = HomeAssistantConnectionAttempt(
       id: attemptID,
       authenticationSessionEpoch: access.authenticationSessionEpoch,
-      routeCategory: routeCategory(for: access, among: accesses),
+      routeCategory: access.baseURL == first.baseURL ? "preferred" : "alternate",
       now: clock.now
     )
     currentAttempt = attempt
-    transition(to: .authenticating, trigger: .authentication)
-    do {
-      try await authenticate(
-        connection,
-        access: access,
-        connectionStartedAt: attemptStartedAt
-      )
-      try validateCurrent(lifecycleID: lifecycleID, access: access, attemptID: attemptID)
-    } catch {
-      connection.cancel()
-      await attempt.finish(throwing: error)
-      throw error
-    }
+    logMilestone("connect", startedAt: attemptStartedAt, endedAt: route.authenticationStartedAt)
+    logMilestone("authenticate", startedAt: route.authenticationStartedAt)
     return HomeAssistantAttemptContext(
       id: attemptID,
       startedAt: attemptStartedAt,
@@ -118,10 +123,7 @@ extension HomeAssistantConnectionSupervisor {
   ) async throws -> HomeAssistantSynchronizedAttempt {
     transition(to: .synchronizing, trigger: .authentication)
     let subscriptionStartedAt = clock.now()
-    let subscriptions = try await registerSubscriptions(
-      connection: context.connection,
-      attempt: context.attempt
-    )
+    let subscriptions = try await subscribe(to: context, lifecycleID: lifecycleID)
     logMilestone("subscribe", startedAt: subscriptionStartedAt)
     try await session.rememberSuccessfulWebSocketAccess(context.access)
     try validateCurrent(
@@ -208,42 +210,18 @@ extension HomeAssistantConnectionSupervisor {
     throw URLError(.networkConnectionLost)
   }
 
-  private func authenticate(
-    _ connection: any HomeAssistantWebSocketConnection,
-    access: HomeAssistantWebSocketAccess,
-    connectionStartedAt: TimeInterval
-  ) async throws {
-    let requiredData = try await withPhaseDeadline {
-      try await connection.receive()
-    } onTimeout: {
-      connection.cancel()
+  private func subscribe(
+    to context: HomeAssistantAttemptContext,
+    lifecycleID: UUID
+  ) async throws -> [Int: String] {
+    do {
+      return try await registerSubscriptions(
+        connection: context.connection, attempt: context.attempt)
+    } catch {
+      try validateCurrent(lifecycleID: lifecycleID, access: context.access, attemptID: context.id)
+      lastFailedURL = context.access.baseURL
+      throw error
     }
-    let required = try decode(HomeAssistantSubscriptionMessageKind.self, from: requiredData)
-    guard required.type == "auth_required" else {
-      throw HomeAssistantAPIError.invalidResponse
-    }
-    logMilestone("connect", startedAt: connectionStartedAt)
-    let authenticationStartedAt = clock.now()
-    try await send(
-      HomeAssistantSubscriptionAuthentication(
-        type: "auth",
-        accessToken: access.accessToken
-      ),
-      over: connection
-    )
-    let responseData = try await withPhaseDeadline {
-      try await connection.receive()
-    } onTimeout: {
-      connection.cancel()
-    }
-    let response = try decode(HomeAssistantSubscriptionMessageKind.self, from: responseData)
-    guard response.type == "auth_ok" else {
-      if response.type == "auth_invalid" {
-        throw HomeAssistantAPIError.unauthorized
-      }
-      throw HomeAssistantAPIError.invalidResponse
-    }
-    logMilestone("authenticate", startedAt: authenticationStartedAt)
   }
 
   private func registerSubscriptions(
@@ -251,9 +229,11 @@ extension HomeAssistantConnectionSupervisor {
     attempt: HomeAssistantConnectionAttempt
   ) async throws -> [Int: String] {
     var subscriptions: [Int: String] = [:]
+    var commandIDs: [Int] = []
     for eventType in Self.logicalEventTypes {
       let id = try await attempt.allocateCommandID()
       subscriptions[id] = eventType
+      commandIDs.append(id)
       try await send(
         HomeAssistantEventSubscription(
           id: id,
@@ -262,6 +242,8 @@ extension HomeAssistantConnectionSupervisor {
         ),
         over: connection
       )
+    }
+    for id in commandIDs {
       let responseData = try await withPhaseDeadline {
         try await attempt.response(for: id)
       } onTimeout: {
@@ -334,6 +316,7 @@ extension HomeAssistantConnectionSupervisor {
     continuations.values.forEach { $0.yield(update) }
     if state != .live {
       terminallyFailedURLs = []
+      lastFailedURL = nil
       hasReachedLiveForAuthenticationSession = true
       liveSequence += 1
       transition(to: .live, trigger: .authentication)
@@ -348,7 +331,7 @@ extension HomeAssistantConnectionSupervisor {
     try await connection.send(JSONEncoder().encode(message))
   }
 
-  private func decode<Message: Decodable>(
+  func decode<Message: Decodable>(
     _ type: Message.Type,
     from data: Data
   ) throws -> Message {
@@ -359,27 +342,12 @@ extension HomeAssistantConnectionSupervisor {
     }
   }
 
-  private func preferredAccess(
-    from accesses: [HomeAssistantWebSocketAccess]
-  ) throws -> HomeAssistantWebSocketAccess {
-    guard !accesses.isEmpty else { throw HomeAssistantAPIError.invalidServerURL }
-    return accesses.first {
-      $0.baseURL != lastFailedURL && !terminallyFailedURLs.contains($0.baseURL)
-    } ?? accesses.first { !terminallyFailedURLs.contains($0.baseURL) } ?? accesses[0]
-  }
-
-  private func routeCategory(
-    for access: HomeAssistantWebSocketAccess,
-    among accesses: [HomeAssistantWebSocketAccess]
-  ) -> String {
-    access.baseURL == accesses.first?.baseURL ? "preferred" : "alternate"
-  }
-
-  private func validateCurrent(
+  func validateCurrent(
     lifecycleID: UUID,
     access: HomeAssistantWebSocketAccess,
     attemptID: UUID? = nil
   ) throws {
+    try Task.checkCancellation()
     guard isCurrentLifecycle(lifecycleID), isRunnable else {
       throw CancellationError()
     }

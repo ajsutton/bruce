@@ -9,8 +9,8 @@ private enum HomeAssistantConnectionLog {
 }
 
 extension HomeAssistantConnectionSupervisor {
-  func logMilestone(_ milestone: String, startedAt: TimeInterval) {
-    let duration = max(0, clock.now() - startedAt)
+  func logMilestone(_ milestone: String, startedAt: TimeInterval, endedAt: TimeInterval? = nil) {
+    let duration = max(0, (endedAt ?? clock.now()) - startedAt)
     let lifecycle = runningLifecycleID?.uuidString.prefix(8) ?? "none"
     let attempt = currentAttempt?.id.uuidString.prefix(8) ?? "none"
     HomeAssistantConnectionLog.logger.info(

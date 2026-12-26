@@ -121,18 +121,6 @@ actor HomeAssistantConnectionSupervisor: HomeAssistantStateLoading {
     }
   }
 
-  func setApplicationActive(_ isActive: Bool) {
-    guard isApplicationActive != isActive else { return }
-    isApplicationActive = isActive
-    if isActive {
-      requestReplacement(trigger: .appActivity)
-    } else {
-      publishReconnecting()
-      stopCurrentLifecycle(restartWhenRunnable: false)
-      transition(to: .suspended, trigger: .appActivity)
-    }
-  }
-
   func stop() async {
     disconnectPreparationID = nil
     isExplicitlyStopped = true

@@ -17,6 +17,20 @@ extension HomeAssistantConnectionSupervisor {
       && !requiresUserAction
   }
 
+  func setApplicationActive(_ isActive: Bool) {
+    guard isApplicationActive != isActive else { return }
+    isApplicationActive = isActive
+    if isActive {
+      lastFailedURL = nil
+      terminallyFailedURLs = []
+      requestReplacement(trigger: .appActivity)
+    } else {
+      publishReconnecting()
+      stopCurrentLifecycle(restartWhenRunnable: false)
+      transition(to: .suspended, trigger: .appActivity)
+    }
+  }
+
   func prepareForDisconnect() async -> UUID {
     let preparationID = UUID()
     disconnectPreparationID = preparationID

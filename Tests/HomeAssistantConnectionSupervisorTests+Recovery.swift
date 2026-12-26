@@ -199,15 +199,18 @@ extension HomeAssistantConnectionSupervisorTests {
     )
     let alternate = ScriptedHomeAssistantConnection()
     let connector = ScriptedHomeAssistantConnector(
-      connections: [preferred, refreshedPreferred, alternate]
+      connections: [
+        preferred, ScriptedHomeAssistantConnection(authenticationResponse: "auth_invalid"),
+        refreshedPreferred, alternate,
+      ]
     )
     let supervisor = fixture.makeSupervisor(connector: connector)
     let probe = AsyncThrowingStreamTestProbe(await supervisor.stateUpdates())
 
-    await fulfillment(of: [probe.received(at: 1)], timeout: 5)
+    await fulfillment(of: [probe.received(at: 0)], timeout: 5)
 
-    XCTAssertEqual(try probe.value(at: 1).phase, .live)
-    XCTAssertEqual(connector.connectionCount, 3)
+    XCTAssertEqual(try probe.value(at: 0).phase, .live)
+    XCTAssertEqual(connector.connectionCount, 4)
     XCTAssertEqual(Set(connector.connectedURLs.compactMap(\.host)), ["home.local", "home.example"])
     let remainingCredentials = await fixture.session.currentCredentials()
     XCTAssertNotNil(remainingCredentials)

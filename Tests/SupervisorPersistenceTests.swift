@@ -124,13 +124,12 @@ final class SupervisorPersistenceTests: XCTestCase {
       credentialEvents: credentialEvents
     )
     let externalURL = URL(string: "https://home.example") ?? URL(fileURLWithPath: "/")
-    let installed = credentials(
-      expiresAt: now.value().addingTimeInterval(3_600),
-      externalURL: externalURL
-    )
-    try await session.install(installed)
-    let connection = ScriptedHomeAssistantConnection()
-    let connector = ScriptedHomeAssistantConnector(connections: [connection])
+    try await session.install(
+      credentials(
+        expiresAt: now.value().addingTimeInterval(3_600),
+        externalURL: externalURL
+      ))
+    let connector = racingConnector()
     let supervisor = supervisor(
       session: session,
       connector: connector,
@@ -155,8 +154,15 @@ final class SupervisorPersistenceTests: XCTestCase {
     apiLoader.complete(request: 1, data: temperatureStates(value: 24), statusCode: 200)
     await fulfillment(of: [probe.received(at: 0)], timeout: 5)
     XCTAssertEqual(try probe.value(at: 0).phase, .live)
-    XCTAssertEqual(connector.connectionCount, 1)
+    XCTAssertEqual(connector.connectionCount, 2)
     await probe.cancel()
+  }
+
+  private func racingConnector() -> ScriptedHomeAssistantConnector {
+    ScriptedHomeAssistantConnector(connections: [
+      ScriptedHomeAssistantConnection(),
+      ScriptedHomeAssistantConnection(blocksAuthentication: true),
+    ])
   }
 
   private func supervisor(

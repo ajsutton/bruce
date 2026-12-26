@@ -23,6 +23,10 @@ final class ControlledConnectionClock: @unchecked Sendable {
     )
   }
 
+  func advance(by interval: TimeInterval) {
+    lock.withLock { instant += interval }
+  }
+
   func expectSleep(_ duration: Duration) -> XCTestExpectation {
     lock.withLock {
       let expectation = XCTestExpectation(description: "Sleep scheduled for \(duration)")

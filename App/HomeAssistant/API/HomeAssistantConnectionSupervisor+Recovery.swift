@@ -29,11 +29,6 @@ extension HomeAssistantConnectionSupervisor {
       enterTerminalState(error, trigger: trigger)
       return false
     }
-    if let failedURL = currentAccess?.baseURL,
-      !preservesPreferredRoute(after: error) || canTryAlternate
-    {
-      lastFailedURL = failedURL
-    }
     failureCount += 1
     publishReconnecting()
     failReadinessWaiters(with: error)
@@ -132,6 +127,8 @@ extension HomeAssistantConnectionSupervisor {
       let refreshedAccess = try await session.authenticatedWebSocketAccess()
       guard isCurrentAuthenticationRecovery(lifecycleID, access, attemptID) else { return false }
       refreshedCredentialGeneration = refreshedAccess.credentialGeneration
+      terminallyFailedURLs = []
+      lastFailedURL = nil
       return true
     } catch is CancellationError {
       return false
@@ -311,11 +308,6 @@ extension HomeAssistantConnectionSupervisor {
       return statusCode != 429 && statusCode < 500
     }
     return !hasReachedLiveForAuthenticationSession
-  }
-
-  private func preservesPreferredRoute(after error: any Error) -> Bool {
-    if case HomeAssistantAPIError.staleOperation = error { return true }
-    return false
   }
 
   private func canTryAlternateRoute(after error: any Error) async -> Bool {

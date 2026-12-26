@@ -76,12 +76,7 @@ final class ConnectionSupervisorConcurrencyTests: XCTestCase {
       credentialEvents: credentialEvents
     )
     try await session.install(credentials(expiresAt: now.value().addingTimeInterval(3_600)))
-    let stale = ScriptedHomeAssistantConnection(
-      authenticationResponse: "unexpected",
-      blocksAuthentication: true
-    )
-    let replacement = ScriptedHomeAssistantConnection()
-    let connector = ScriptedHomeAssistantConnector(connections: [stale, replacement])
+    let (stale, connector) = replacementRaceConnections()
     let supervisor = HomeAssistantConnectionSupervisor(
       session: session,
       connector: connector,
@@ -109,7 +104,7 @@ final class ConnectionSupervisorConcurrencyTests: XCTestCase {
     XCTAssertEqual(reconnectingUpdate.phase, .reconnecting)
     XCTAssertEqual(liveUpdate.phase, .live)
     XCTAssertEqual(state, .live)
-    XCTAssertEqual(connector.connectionCount, 2)
+    XCTAssertEqual(connector.connectionCount, 4)
     await probe.cancel()
   }
 
@@ -190,6 +185,23 @@ final class ConnectionSupervisorConcurrencyTests: XCTestCase {
     XCTAssertEqual(connector.connectionCount, 2)
     XCTAssertEqual(try probe.value(at: 2).phase, .live)
     await probe.cancel()
+  }
+
+  private func replacementRaceConnections() -> (
+    ScriptedHomeAssistantConnection, ScriptedHomeAssistantConnector
+  ) {
+    let stale = ScriptedHomeAssistantConnection(
+      authenticationResponse: "unexpected",
+      blocksAuthentication: true
+    )
+    let replacement = ScriptedHomeAssistantConnection()
+    let unavailable = ScriptedHomeAssistantConnection(
+      initialReceiveError: URLError(.notConnectedToInternet))
+    let slowAlternate = ScriptedHomeAssistantConnection(blocksAuthentication: true)
+    let connector = ScriptedHomeAssistantConnector(connections: [
+      stale, unavailable, replacement, slowAlternate,
+    ])
+    return (stale, connector)
   }
 
   private func credentials(expiresAt: Date) -> HomeAssistantCredentials {
