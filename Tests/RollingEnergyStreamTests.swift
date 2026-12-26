@@ -93,6 +93,35 @@ final class RollingEnergyStreamTests: XCTestCase {
     XCTAssertEqual(refreshed.importCostLast24HoursDollars, 0.20)
   }
 
+  func testSynchronizingStateUpdatesEnergyWithoutRepeatingRollingTotalsRequests() async throws {
+    let timestamp = Date(timeIntervalSince1970: 10_000)
+    let source = ControlledStateSource()
+    let totalsLoader = SuspendedRollingEnergyTotalsLoader(
+      totals: totals(
+        importCost: 0.20, earnings: 0.91, end: timestamp.addingTimeInterval(24 * 60 * 60)))
+    let stream = HomeAssistantHomeEnergyStream(
+      states: HomeAssistantStateHub(source: source),
+      loader: UnusedRollingTotalsHomeEnergyLoader(),
+      rollingTotalsLoader: totalsLoader,
+      now: { timestamp })
+    let probe = AsyncThrowingStreamTestProbe(stream.homeEnergyUpdates())
+    await fulfillment(of: [source.started], timeout: 1)
+    let generation = UUID()
+    source.yield(.synchronizing(try states(solar: 8.4), generation: generation))
+    await fulfillment(of: [totalsLoader.started, probe.received(at: 0)], timeout: 1)
+    XCTAssertEqual(try liveSnapshot(probe.value(at: 0)).pvPowerKilowatts, 8.4)
+    source.yield(.synchronizing(try states(solar: 9.1), generation: generation))
+    await fulfillment(of: [probe.received(at: 1)], timeout: 1)
+    XCTAssertEqual(try liveSnapshot(probe.value(at: 1)).pvPowerKilowatts, 9.1)
+    totalsLoader.resume()
+    await fulfillment(of: [probe.received(at: 2)], timeout: 1)
+    source.yield(.live(try states(solar: 9.2), generation: UUID()))
+    await fulfillment(of: [probe.received(at: 3)], timeout: 1)
+    XCTAssertEqual(try liveSnapshot(probe.value(at: 3)).importCostLast24HoursDollars, 0.20)
+    XCTAssertEqual(totalsLoader.requestCount, 1)
+    await probe.cancel()
+  }
+
   func testFailureBackoffStartsWhenSlowRequestFinishes() async throws {
     let timestamp = Date(timeIntervalSince1970: 10_000)
     let clock = RollingEnergyTestClock(timestamp)
@@ -202,6 +231,8 @@ private final class SuspendedRollingEnergyTotalsLoader:
 
   private let totals: HomeAssistantRollingEnergyTotals
   private let lock = NSLock()
+  private var storedRequestCount = 0
+  var requestCount: Int { lock.withLock { storedRequestCount } }
   private var continuation: CheckedContinuation<HomeAssistantRollingEnergyTotals, Never>?
 
   init(totals: HomeAssistantRollingEnergyTotals) {
@@ -211,6 +242,7 @@ private final class SuspendedRollingEnergyTotalsLoader:
   func loadRollingEnergyTotals() async -> HomeAssistantRollingEnergyTotals {
     await withCheckedContinuation { continuation in
       lock.withLock {
+        storedRequestCount += 1
         self.continuation = continuation
       }
       started.fulfill()

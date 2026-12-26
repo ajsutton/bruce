@@ -7,7 +7,7 @@ final class HomeAssistantSessionPersistenceRaceTests: XCTestCase {
     let fixture = SessionFixture()
     let store = BlockingConditionalWriteCredentialStore()
     let replacementQueued = expectation(description: "Replacement queued")
-    let gate = HomeAssistantPersistenceGate(waiterQueued: replacementQueued.fulfill)
+    let gate = HomeAssistantOperationGate(waiterQueued: replacementQueued.fulfill)
     let session = makeSession(fixture: fixture, store: store, gate: gate)
     let credentials = fixture.credentials()
     try await session.install(credentials)
@@ -43,7 +43,7 @@ final class HomeAssistantSessionPersistenceRaceTests: XCTestCase {
     let store = BlockingConditionalWriteCredentialStore()
     let refreshLoader = BlockingHomeAssistantLoader()
     let replacementQueued = expectation(description: "Replacement queued")
-    let gate = HomeAssistantPersistenceGate(waiterQueued: replacementQueued.fulfill)
+    let gate = HomeAssistantOperationGate(waiterQueued: replacementQueued.fulfill)
     let session = makeSession(
       fixture: fixture,
       store: store,
@@ -73,7 +73,7 @@ final class HomeAssistantSessionPersistenceRaceTests: XCTestCase {
   private func makeSession(
     fixture: SessionFixture,
     store: BlockingConditionalWriteCredentialStore,
-    gate: HomeAssistantPersistenceGate,
+    gate: HomeAssistantOperationGate,
     authenticationLoader: any HomeAssistantHTTPDataLoading = QueueHomeAssistantLoader()
   ) -> HomeAssistantSession {
     HomeAssistantSession(

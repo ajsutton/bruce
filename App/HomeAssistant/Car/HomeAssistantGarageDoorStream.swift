@@ -116,7 +116,7 @@ private actor HomeAssistantGarageDoorUpdateProducer {
     guard !isFinished else { return }
     latestStateUpdate = update
     switch update.phase {
-    case .live:
+    case .live, .synchronizing:
       if registrySourceGeneration != update.generation,
         terminallyFailedSourceGeneration != update.generation
       {
@@ -174,7 +174,7 @@ private actor HomeAssistantGarageDoorUpdateProducer {
   ) {
     guard registryTaskGeneration == taskGeneration,
       latestStateUpdate?.generation == sourceGeneration,
-      latestStateUpdate?.phase == .live,
+      latestStateUpdate?.hasCurrentStates == true,
       !isFinished
     else { return }
     self.registry = registry
@@ -225,7 +225,7 @@ private actor HomeAssistantGarageDoorUpdateProducer {
     switch phase {
     case .live:
       break
-    case .refreshing:
+    case .refreshing, .synchronizing:
       yield(.refreshing(cachedDoors))
     case .reconnecting:
       yield(.reconnecting(cachedDoors))
@@ -240,6 +240,7 @@ private actor HomeAssistantGarageDoorUpdateProducer {
   ) -> HomeAssistantGarageDoorUpdate {
     switch phase {
     case .live: .live(doors)
+    case .synchronizing: .synchronizing(doors)
     case .refreshing: .refreshing(doors)
     case .reconnecting: .reconnecting(doors)
     case .unavailable: .unavailable(doors)
@@ -249,7 +250,8 @@ private actor HomeAssistantGarageDoorUpdateProducer {
   private func yield(_ update: HomeAssistantGarageDoorUpdate) {
     guard update != lastPublishedUpdate else { return }
     switch update {
-    case .live(let doors), .refreshing(let doors), .reconnecting(let doors),
+    case .live(let doors), .synchronizing(let doors), .refreshing(let doors),
+      .reconnecting(let doors),
       .unavailable(let doors):
       cachedDoors = doors
     }

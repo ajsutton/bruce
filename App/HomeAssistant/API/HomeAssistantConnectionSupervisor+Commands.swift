@@ -18,9 +18,9 @@ extension HomeAssistantConnectionSupervisor: HomeAssistantWebSocketCommanding {
     else { throw HomeAssistantAPIError.staleOperation }
     let lifecycleID = runningLifecycleID
     let attemptID = attempt.id
-    let id = try await attempt.allocateCommandID()
+    let id: Int
     do {
-      try await connection.send(command.data(id: id))
+      id = try await attempt.sendCommand(over: connection) { try command.data(id: $0) }
     } catch {
       if runningLifecycleID == lifecycleID, currentAttempt?.id == attemptID {
         await attempt.finish(throwing: error)

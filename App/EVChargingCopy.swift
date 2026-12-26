@@ -51,6 +51,10 @@ struct EVChargingCopy {
     "\(lastKnown): \(value)"
   }
 
+  func updating(_ value: String) -> String {
+    "\(value). \(updating)"
+  }
+
   func updating(lastKnown value: String) -> String {
     text(.updatingLastKnown).replacingOccurrences(of: "%@", with: value)
   }

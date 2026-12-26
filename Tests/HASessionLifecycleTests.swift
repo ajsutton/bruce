@@ -4,7 +4,7 @@ import XCTest
 
 final class HASessionLifecycleTests: XCTestCase {
   func testPersistenceGateSerializesCredentialWrites() async {
-    let gate = HomeAssistantPersistenceGate()
+    let gate = HomeAssistantOperationGate()
     let firstAcquired = expectation(description: "First write acquired persistence")
     let secondAttempted = expectation(description: "Second write attempted persistence")
     let secondAcquired = expectation(description: "Second write acquired persistence")
@@ -37,7 +37,7 @@ final class HASessionLifecycleTests: XCTestCase {
   func testCancelledResumedWaiterTransfersPersistenceGateToNextWaiter() async throws {
     let cancellationDeferral = PersistenceCancellationDeferral()
     let queueObserver = PersistenceWaiterQueueObserver()
-    let gate = HomeAssistantPersistenceGate(
+    let gate = HomeAssistantOperationGate(
       waiterQueued: {
         queueObserver.didQueue()
       },
@@ -49,14 +49,14 @@ final class HASessionLifecycleTests: XCTestCase {
     let cancelledOperationRan = expectation(description: "Cancelled operation did not run")
     cancelledOperationRan.isInverted = true
     let cancelled = Task {
-      try await withHomeAssistantPersistence(gate: gate) {
+      try await withHomeAssistantOperationGate(gate: gate) {
         cancelledOperationRan.fulfill()
       }
     }
     await fulfillment(of: [queueObserver.firstQueued], timeout: 1)
     let nextAcquired = expectation(description: "Next waiter acquired persistence")
     let next = Task {
-      try await withHomeAssistantPersistence(gate: gate) {
+      try await withHomeAssistantOperationGate(gate: gate) {
         nextAcquired.fulfill()
       }
     }
@@ -140,7 +140,7 @@ final class HASessionLifecycleTests: XCTestCase {
     let original = fixture.credentials()
     let store = BlockingLoadCredentialStore(value: original)
     let installQueued = expectation(description: "Install queued behind restore")
-    let persistenceGate = HomeAssistantPersistenceGate {
+    let persistenceGate = HomeAssistantOperationGate {
       installQueued.fulfill()
     }
     let session = HomeAssistantSession(

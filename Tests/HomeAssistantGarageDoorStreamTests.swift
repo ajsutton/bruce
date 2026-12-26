@@ -132,6 +132,24 @@ final class HomeAssistantGarageDoorStreamTests: XCTestCase {
     XCTAssertEqual(registryLoader.requestCount, 2)
   }
 
+  func testGarageDoorsAppearDuringSubscriptionSynchronization() async throws {
+    let source = ControlledStateSource()
+    let loader = ControlledGarageDoorRegistryLoader()
+    let stream = HomeAssistantGarageDoorStream(states: source, registryLoader: loader)
+    let probe = AsyncThrowingStreamTestProbe(stream.garageDoorUpdates())
+    await fulfillment(of: [source.started], timeout: 1)
+    source.yield(.synchronizing(try garageDoorStates(), generation: UUID()))
+    await fulfillment(of: [loader.requested(1), probe.received(at: 0)], timeout: 1)
+    loader.succeed(request: 1, name: "Garage")
+    await fulfillment(of: [probe.received(at: 1)], timeout: 1)
+    guard case .synchronizing(let doors) = try probe.value(at: 1) else {
+      return XCTFail("Expected available garage door data during synchronization")
+    }
+    XCTAssertEqual(doors.first?.name, "Garage")
+    XCTAssertEqual(loader.requestCount, 1)
+    await probe.cancel()
+  }
+
   private func garageDoorStates() throws -> [HomeAssistantState] {
     try JSONDecoder().decode(
       [HomeAssistantState].self,

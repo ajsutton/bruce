@@ -45,10 +45,13 @@ extension HomeAssistantConnectionSupervisor {
         attempt: context.attempt
       )
       defer { receiver.cancel() }
-      var synchronized = try await synchronize(
-        context,
-        lifecycleID: lifecycleID
+      transition(to: .synchronizing, trigger: .authentication)
+      let pending = try await sendSubscriptions(Self.logicalEventTypes, context: context)
+      guard let states = pending.first else { throw HomeAssistantAPIError.invalidResponse }
+      let metadata = retryMetadataSubscriptions(
+        Array(pending.dropFirst()), context: context, lifecycleID: lifecycleID
       )
+      defer { metadata.cancel() }
       let heartbeat = makeHeartbeat(
         connection: context.connection,
         attempt: context.attempt,
@@ -56,7 +59,14 @@ extension HomeAssistantConnectionSupervisor {
         attemptID: context.id
       )
       defer { heartbeat.cancel() }
-      startStabilityTimer(lifecycleID: lifecycleID, attemptID: context.id)
+      do {
+        try await confirmSubscription(states, context: context, lifecycleID: lifecycleID)
+      } catch {
+        try validateCurrent(lifecycleID: lifecycleID, access: context.access, attemptID: context.id)
+        lastFailedURL = context.access.baseURL
+        throw error
+      }
+      var synchronized = try await synchronize(context, lifecycleID: lifecycleID)
       try await consumeEvents(
         &synchronized,
         context: context,
@@ -121,10 +131,6 @@ extension HomeAssistantConnectionSupervisor {
     _ context: HomeAssistantAttemptContext,
     lifecycleID: UUID
   ) async throws -> HomeAssistantSynchronizedAttempt {
-    transition(to: .synchronizing, trigger: .authentication)
-    let subscriptionStartedAt = clock.now()
-    let subscriptions = try await subscribe(to: context, lifecycleID: lifecycleID)
-    logMilestone("subscribe", startedAt: subscriptionStartedAt)
     try await session.rememberSuccessfulWebSocketAccess(context.access)
     try validateCurrent(
       lifecycleID: lifecycleID,
@@ -147,26 +153,29 @@ extension HomeAssistantConnectionSupervisor {
     // A replacement state snapshot cannot reconstruct registry or configuration changes that
     // happened while the previous transport was unavailable. Rotate once after a real data gap
     // so feature projections refresh that metadata before returning to live.
-    var generation = hasReachedLiveForAuthenticationSession ? UUID() : registryGeneration
+    var generation = hasSynchronizedState ? UUID() : registryGeneration
     for event in events.buffered {
-      try apply(
+      try await apply(
         event,
-        subscriptions: subscriptions,
+        context: context,
         snapshot: &snapshot,
         generation: &generation
       )
     }
     logMilestone("synchronize", startedAt: synchronizationStartedAt)
-    try await publishLive(
+    try await publishSnapshot(
       snapshot,
       generation: generation,
-      lifecycleID: lifecycleID,
-      attemptID: context.id,
-      authenticationSessionEpoch: context.access.authenticationSessionEpoch
+      subscriptionsReady: events.subscriptionsReady,
+      context: context,
+      lifecycleID: lifecycleID
     )
-    logMilestone("becomeLive", startedAt: context.startedAt)
+    if events.subscriptionsReady {
+      startStabilityTimer(lifecycleID: lifecycleID, attemptID: context.id)
+      logMilestone("becomeLive", startedAt: context.startedAt)
+    }
     return HomeAssistantSynchronizedAttempt(
-      subscriptions: subscriptions,
+      subscriptionsReady: events.subscriptionsReady,
       events: events.stream,
       snapshot: snapshot,
       generation: generation
@@ -192,70 +201,33 @@ extension HomeAssistantConnectionSupervisor {
   ) async throws {
     for try await event in synchronized.events {
       try Task.checkCancellation()
-      try apply(
-        event,
-        subscriptions: synchronized.subscriptions,
-        snapshot: &synchronized.snapshot,
-        generation: &synchronized.generation
-      )
-      try await publishLive(
+      switch event {
+      case .message(let data):
+        try await apply(
+          data,
+          context: context,
+          snapshot: &synchronized.snapshot,
+          generation: &synchronized.generation
+        )
+      case .subscriptionsReady:
+        synchronized.subscriptionsReady = true
+        // Registry updates may have occurred before the final subscription was accepted.
+        synchronized.generation = UUID()
+      }
+      try await publishSnapshot(
         synchronized.snapshot,
         generation: synchronized.generation,
-        lifecycleID: lifecycleID,
-        attemptID: context.id,
-        authenticationSessionEpoch: context.access.authenticationSessionEpoch
+        subscriptionsReady: synchronized.subscriptionsReady,
+        context: context,
+        lifecycleID: lifecycleID
       )
-      lastSuccessfulEventAt = clock.now()
+      if event == .subscriptionsReady {
+        startStabilityTimer(lifecycleID: lifecycleID, attemptID: context.id)
+        logMilestone("becomeLive", startedAt: context.startedAt)
+      }
+      if case .message = event { lastSuccessfulEventAt = clock.now() }
     }
     throw URLError(.networkConnectionLost)
-  }
-
-  private func subscribe(
-    to context: HomeAssistantAttemptContext,
-    lifecycleID: UUID
-  ) async throws -> [Int: String] {
-    do {
-      return try await registerSubscriptions(
-        connection: context.connection, attempt: context.attempt)
-    } catch {
-      try validateCurrent(lifecycleID: lifecycleID, access: context.access, attemptID: context.id)
-      lastFailedURL = context.access.baseURL
-      throw error
-    }
-  }
-
-  private func registerSubscriptions(
-    connection: any HomeAssistantWebSocketConnection,
-    attempt: HomeAssistantConnectionAttempt
-  ) async throws -> [Int: String] {
-    var subscriptions: [Int: String] = [:]
-    var commandIDs: [Int] = []
-    for eventType in Self.logicalEventTypes {
-      let id = try await attempt.allocateCommandID()
-      subscriptions[id] = eventType
-      commandIDs.append(id)
-      try await send(
-        HomeAssistantEventSubscription(
-          id: id,
-          type: "subscribe_events",
-          eventType: eventType
-        ),
-        over: connection
-      )
-    }
-    for id in commandIDs {
-      let responseData = try await withPhaseDeadline {
-        try await attempt.response(for: id)
-      } onTimeout: {
-        await attempt.finish(throwing: URLError(.timedOut))
-        connection.cancel()
-      }
-      let response = try decode(HomeAssistantSubscriptionResult.self, from: responseData)
-      guard response.id == id, response.type == "result", response.success else {
-        throw HomeAssistantAPIError.invalidResponse
-      }
-    }
-    return subscriptions
   }
 
   private func makeReceiver(
@@ -275,14 +247,14 @@ extension HomeAssistantConnectionSupervisor {
 
   private func apply(
     _ data: Data,
-    subscriptions: [Int: String],
+    context: HomeAssistantAttemptContext,
     snapshot: inout HomeAssistantStateReconciler.Snapshot,
     generation: inout UUID
-  ) throws {
+  ) async throws {
     let event = try decode(HomeAssistantEventMessage.self, from: data)
     guard
       event.type == "event",
-      let eventType = subscriptions[event.id],
+      let eventType = await context.attempt.subscriptionEventType(for: event.id),
       event.event.eventType == eventType
     else { throw HomeAssistantAPIError.invalidResponse }
     if eventType == "state_changed" {
@@ -293,42 +265,38 @@ extension HomeAssistantConnectionSupervisor {
     }
   }
 
-  private func publishLive(
+  private func publishSnapshot(
     _ snapshot: HomeAssistantStateReconciler.Snapshot,
     generation: UUID,
-    lifecycleID: UUID,
-    attemptID: UUID,
-    authenticationSessionEpoch: Int
+    subscriptionsReady: Bool,
+    context: HomeAssistantAttemptContext,
+    lifecycleID: UUID
   ) async throws {
     let sessionSnapshot = await session.connectionSnapshot()
     guard
       isCurrent(
         lifecycleID: lifecycleID,
-        attemptID: attemptID,
-        authenticationSessionEpoch: authenticationSessionEpoch
+        attemptID: context.id,
+        authenticationSessionEpoch: context.access.authenticationSessionEpoch
       ),
-      sessionSnapshot.authenticationSessionEpoch == authenticationSessionEpoch
+      sessionSnapshot.authenticationSessionEpoch == context.access.authenticationSessionEpoch
     else { throw HomeAssistantAPIError.staleOperation }
     latestSnapshot = snapshot
     registryGeneration = generation
-    let update = Update.live(snapshot.orderedStates, generation: generation)
+    hasSynchronizedState = true
+    let update =
+      subscriptionsReady
+      ? Update.live(snapshot.orderedStates, generation: generation)
+      : Update.synchronizing(snapshot.orderedStates, generation: generation)
     latestUpdate = update
     continuations.values.forEach { $0.yield(update) }
-    if state != .live {
+    if subscriptionsReady, state != .live {
       terminallyFailedURLs = []
       lastFailedURL = nil
-      hasReachedLiveForAuthenticationSession = true
       liveSequence += 1
       transition(to: .live, trigger: .authentication)
       resolveReadinessWaiters()
     }
-  }
-
-  private func send<Message: Encodable>(
-    _ message: Message,
-    over connection: any HomeAssistantWebSocketConnection
-  ) async throws {
-    try await connection.send(JSONEncoder().encode(message))
   }
 
   func decode<Message: Decodable>(

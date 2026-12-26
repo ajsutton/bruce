@@ -148,6 +148,8 @@ final class HomeAssistantEVChargingLiveSubscription {
         current: current,
         isChanging: isChanging
       )
+    case .synchronizing(let snapshot):
+      return synchronizingPresentation(snapshot, current: current, isChanging: isChanging)
     case .refreshing:
       isLive = false
       hasReceivedSnapshot = true
@@ -184,6 +186,25 @@ final class HomeAssistantEVChargingLiveSubscription {
         isChanging: isChanging
       )
     }
+  }
+
+  private func synchronizingPresentation(
+    _ snapshot: HomeAssistantEVChargingSnapshot?,
+    current: CurrentPresentation,
+    isChanging: Bool
+  ) -> Presentation {
+    isLive = false
+    hasReceivedSnapshot = true
+    var presentation = stalePresentation(
+      snapshot: snapshot,
+      currentMode: current.mode,
+      currentActivity: current.activity,
+      currentDecision: current.decision,
+      problem: nil,
+      isChanging: isChanging
+    )
+    presentation.isSynchronizing = snapshot != nil
+    return presentation
   }
 
   private func absentPresentation(isChanging: Bool) -> Presentation {
@@ -290,7 +311,7 @@ extension HomeAssistantEVChargingLiveSubscription {
     currentMode: HomeAssistantEVChargingMode?,
     currentActivity: HomeAssistantEVChargingActivity? = nil,
     currentDecision: HomeAssistantEVChargingDecision,
-    problem: HomeAssistantEVChargingStore.Problem,
+    problem: HomeAssistantEVChargingStore.Problem?,
     isChanging: Bool
   ) -> Presentation {
     let canReplaceMode = !isChanging && confirmedModeAwaitingLiveUpdate == nil
@@ -301,7 +322,7 @@ extension HomeAssistantEVChargingLiveSubscription {
       isLive: false,
       isActivityLive: false,
       isDecisionLive: false,
-      isRefreshing: false,
+      isRefreshing: problem == nil,
       problem: problem,
       finishesProgress: !isChanging
     )

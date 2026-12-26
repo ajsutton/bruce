@@ -50,6 +50,8 @@ final class ScriptedHomeAssistantConnection:
   ]
   private var continuation: CheckedContinuation<Data, any Error>?
   private var storedSubscriptionCount = 0
+  private var storedSubscriptionTypes: [String] = []
+  private var subscriptionExpectations: [Int: XCTestExpectation] = [:]
   private var storedPingCount = 0
   private var storedCommandIDs: [Int] = []
   private var commandExpectations: [Int: XCTestExpectation] = [:]
@@ -79,6 +81,17 @@ final class ScriptedHomeAssistantConnection:
   var pingCount: Int { lock.withLock { storedPingCount } }
   var commandIDs: [Int] { lock.withLock { storedCommandIDs } }
   var isCancelled: Bool { lock.withLock { cancellationRequested } }
+
+  var subscriptionTypes: [String] { lock.withLock { storedSubscriptionTypes } }
+
+  func subscriptionSent(at count: Int) -> XCTestExpectation {
+    lock.withLock {
+      let expectation = XCTestExpectation(description: "Subscription \(count) sent")
+      subscriptionExpectations[count] = expectation
+      if storedSubscriptionCount >= count { expectation.fulfill() }
+      return expectation
+    }
+  }
 
   func commandSent(at index: Int) -> XCTestExpectation {
     lock.withLock {
@@ -118,11 +131,13 @@ final class ScriptedHomeAssistantConnection:
   }
 
   private func sendSubscription(_ message: [String: Any]) throws {
-    guard let id = message["id"] as? Int else {
+    guard let id = message["id"] as? Int, let eventType = message["event_type"] as? String else {
       throw HomeAssistantAPIError.invalidResponse
     }
     let count = lock.withLock {
       storedSubscriptionCount += 1
+      storedSubscriptionTypes.append(eventType)
+      subscriptionExpectations.removeValue(forKey: storedSubscriptionCount)?.fulfill()
       return storedSubscriptionCount
     }
     if !blocksSubscriptions { completeCommand(id: id) }

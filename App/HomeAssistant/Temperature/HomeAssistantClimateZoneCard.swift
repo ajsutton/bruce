@@ -7,7 +7,7 @@ struct HomeAssistantClimateZoneCard: View, Equatable {
     reading: HomeAssistantTemperatureReading,
     mode: BruceMode,
     store: HomeAssistantTemperatureStore,
-    isLastKnown: Bool,
+    freshness: HomeAssistantTemperatureFreshness,
     targetValueFractionLength: Int
   ) {
     let setPower: (Bool) -> Void = { isOn in
@@ -19,7 +19,7 @@ struct HomeAssistantClimateZoneCard: View, Equatable {
       isControlEnabled: store.canControl(reading),
       isControlling: store.isControllingClimateState(entityID: reading.id),
       isAdjustmentControlling: store.isAdjusting(entityID: reading.id),
-      isLastKnown: isLastKnown,
+      freshness: freshness,
       showsAdjustmentControl: reading.kind == .zone && reading.adjustmentValue != nil
         && store.supportsControl,
       adjustmentFractionLength: reading.isSensorlessZone ? 0 : targetValueFractionLength,

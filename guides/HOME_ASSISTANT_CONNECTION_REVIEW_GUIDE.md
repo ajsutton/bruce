@@ -329,6 +329,13 @@ The last known value and its freshness are separate facts.
 - Do not present a successful REST `/api/` response, an open socket, or an `auth_ok` as proof that
   feature data is updating.
 - Return to live only after replacement subscriptions and snapshot reconciliation succeed.
+- Once the state-change subscription and current snapshot are reconciled, publish available state
+  data with synchronizing freshness while other logical subscriptions are pending. State-only
+  readouts can use these current values; registry-dependent displays continue updating until their
+  metadata is current. Full connection readiness and controls that require it still wait for every
+  logical subscription. Retry an explicitly rejected subscription independently with bounded
+  backoff. Replace the transport when acknowledgement is missing and acceptance is unknown, so
+  retrying cannot create duplicate subscriptions.
 - A manual **Test Connection** action MUST exercise or await the supervisor's end-to-end live
   readiness. It MUST NOT display success for an independent probe while the shared feed is dead.
 - Commands issued while reconnecting need an explicit policy: reject with an honest retryable

@@ -88,6 +88,8 @@ extension HomeAssistantLiveUpdate {
     return switch dropped {
     case .live:
       nil
+    case .synchronizing:
+      .synchronizing(latestValue)
     case .refreshing:
       .refreshing(latestValue)
     case .reconnecting:

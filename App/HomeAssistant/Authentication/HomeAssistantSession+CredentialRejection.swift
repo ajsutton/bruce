@@ -108,7 +108,7 @@ extension HomeAssistantSession {
     _ context: HomeAssistantCredentialRejectionContext
   ) async throws {
     await publishCredentialSnapshot()
-    try await withHomeAssistantPersistence(gate: persistenceGate) {
+    try await withHomeAssistantOperationGate(gate: persistenceGate) {
       guard try await credentialStore.replace(nil, ifCurrentIs: context.credentials) else {
         return try await reconcileRejectedCredentials(context)
       }

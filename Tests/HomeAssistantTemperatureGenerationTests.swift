@@ -142,6 +142,25 @@ final class HomeAssistantTemperatureGenerationTests: XCTestCase {
     await probe.cancel()
   }
 
+  func testTemperatureReadingsAppearDuringSubscriptionSynchronization() async throws {
+    let setup = try await generationMetadataSetup()
+    let (source, loader, probe) = (setup.source, setup.loader, setup.probe)
+    await fulfillment(of: [source.started], timeout: 1)
+    let generation = UUID()
+    source.yield(.synchronizing(try decodedTemperatureStates(value: 21), generation: generation))
+    await fulfillment(of: [probe.received(at: 1)], timeout: 1)
+    guard case .synchronizing(let readings) = try probe.value(at: 1) else {
+      return XCTFail("Expected current temperature readings during synchronization")
+    }
+    XCTAssertEqual(readings.map(\.value), [21])
+    source.yield(.synchronizing(try decodedTemperatureStates(value: 22), generation: generation))
+    await fulfillment(of: [probe.received(at: 2)], timeout: 1)
+    XCTAssertEqual(try probe.value(at: 2).readings.map(\.value), [22])
+    XCTAssertEqual(loader.loadCount, 1)
+    source.finish()
+    await probe.cancel()
+  }
+
   private func verifySubscription(
     _ index: Int,
     stream: HomeAssistantTemperatureStream,

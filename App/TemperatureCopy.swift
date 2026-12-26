@@ -85,8 +85,17 @@ struct TemperatureCopy {
     text(.updatingName).replacingOccurrences(of: "%@", with: name)
   }
 
-  func lastKnown(_ value: String) -> String {
-    "\(lastKnown). \(value)"
+  func freshnessLabel(_ freshness: HomeAssistantTemperatureFreshness) -> String {
+    switch freshness {
+    case .live: ""
+    case .updating: updating
+    case .lastKnown: lastKnown
+    }
+  }
+
+  func freshnessValue(_ value: String, freshness: HomeAssistantTemperatureFreshness) -> String {
+    if freshness == .live { return value }
+    return "\(freshnessLabel(freshness)). \(value)"
   }
 
   func turnOff(name: String) -> String {

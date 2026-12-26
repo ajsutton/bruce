@@ -9,6 +9,7 @@ struct HomeAssistantStateUpdate: Sendable, Equatable {
 
   enum Phase: Sendable, Equatable {
     case live
+    case synchronizing
     case refreshing
     case reconnecting
     case unavailable
@@ -18,6 +19,8 @@ struct HomeAssistantStateUpdate: Sendable, Equatable {
   let states: [HomeAssistantState]
   let generation: UUID
   let failure: Failure?
+
+  var hasCurrentStates: Bool { phase == .live || phase == .synchronizing }
 
   static func live(
     _ states: [HomeAssistantState],
@@ -29,6 +32,13 @@ struct HomeAssistantStateUpdate: Sendable, Equatable {
       generation: generation,
       failure: nil
     )
+  }
+
+  static func synchronizing(
+    _ states: [HomeAssistantState],
+    generation: UUID
+  ) -> Self {
+    Self(phase: .synchronizing, states: states, generation: generation, failure: nil)
   }
 
   static func refreshing(

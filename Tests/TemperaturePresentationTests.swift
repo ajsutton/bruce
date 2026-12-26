@@ -88,6 +88,19 @@ final class TemperaturePresentationTests: XCTestCase {
     XCTAssertEqual(current, candidate)
   }
 
+  func testCurrentPartialTemperatureCardUsesUpdatingAccessibilityValue() {
+    let reading = reading(id: "room", value: 22.4)
+    let current = HomeAssistantTemperatureCard(
+      reading: reading, mode: .standard, freshness: .updating)
+    let cached = HomeAssistantTemperatureCard(
+      reading: reading, mode: .standard, freshness: .lastKnown)
+    let copy = TemperatureCopy(mode: .standard)
+    XCTAssertTrue(current.powerAccessibilityValue.hasPrefix(copy.updating))
+    XCTAssertFalse(current.powerAccessibilityValue.hasPrefix(copy.lastKnown))
+    XCTAssertTrue(cached.powerAccessibilityValue.hasPrefix(copy.lastKnown))
+    XCTAssertNotEqual(current, cached)
+  }
+
   private func reading(
     id: String,
     value: Double,

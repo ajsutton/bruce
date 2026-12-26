@@ -18,6 +18,12 @@ extension HomeAssistantConnectionSupervisor {
     )
   }
 
+  func logSubscriptionRetry(eventType: String, failureCount: Int, delay: Duration) {
+    HomeAssistantConnectionLog.logger.info(
+      "subscription retry eventType=\(eventType, privacy: .public) attempt=\(failureCount, privacy: .public) delay=\(String(describing: delay), privacy: .public)"
+    )
+  }
+
   func transition(
     to nextState: HomeAssistantConnectionState,
     trigger: HomeAssistantConnectionTrigger,

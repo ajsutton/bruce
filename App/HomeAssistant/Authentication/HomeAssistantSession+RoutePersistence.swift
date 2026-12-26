@@ -35,7 +35,7 @@ extension HomeAssistantSession {
     authenticationSessionEpoch: Int,
     authenticationOperationEpoch: Int
   ) async throws {
-    try await withHomeAssistantPersistence(gate: persistenceGate) {
+    try await withHomeAssistantOperationGate(gate: persistenceGate) {
       guard
         self.authenticationSessionEpoch == authenticationSessionEpoch,
         self.authenticationOperationEpoch == authenticationOperationEpoch

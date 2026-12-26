@@ -54,7 +54,7 @@ actor RollingEnergyStreamCoordinator {
     guard !isFinished else { return }
     let snapshot = HomeAssistantHomeEnergySnapshot(states: update.states)
     latestSnapshot = snapshot
-    guard update.phase == .live else {
+    guard update.hasCurrentStates else {
       refreshState.noteControlTransition()
       cancelRefresh()
       cancelWake()
@@ -277,7 +277,7 @@ extension RollingEnergyStreamCoordinator {
     snapshot: HomeAssistantHomeEnergySnapshot
   ) -> Update {
     switch phase {
-    case .live:
+    case .live, .synchronizing:
       .live(snapshot)
     case .refreshing:
       .refreshing(snapshot)

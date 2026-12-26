@@ -10,7 +10,7 @@ struct HomeAssistantTemperatureCard: View {
   let isControlEnabled: Bool
   let isControlling: Bool
   let isAdjustmentControlling: Bool
-  let isLastKnown: Bool
+  let freshness: HomeAssistantTemperatureFreshness
   let showsAdjustmentControl: Bool
   let adjustmentFractionLength: Int
   let setPower: (Bool) -> Void
@@ -23,7 +23,7 @@ struct HomeAssistantTemperatureCard: View {
     isControlEnabled: Bool = false,
     isControlling: Bool = false,
     isAdjustmentControlling: Bool = false,
-    isLastKnown: Bool = false,
+    freshness: HomeAssistantTemperatureFreshness = .live,
     showsAdjustmentControl: Bool = false,
     adjustmentFractionLength: Int = 1,
     setPower: @escaping (Bool) -> Void = { _ in },
@@ -35,7 +35,7 @@ struct HomeAssistantTemperatureCard: View {
     self.isControlEnabled = isControlEnabled
     self.isControlling = isControlling
     self.isAdjustmentControlling = isAdjustmentControlling
-    self.isLastKnown = isLastKnown
+    self.freshness = freshness
     self.showsAdjustmentControl = showsAdjustmentControl
     self.adjustmentFractionLength = adjustmentFractionLength
     self.setPower = setPower
@@ -317,7 +317,7 @@ extension HomeAssistantTemperatureCard {
           reading: reading,
           mode: mode,
           isEnabled: isControlEnabled,
-          isLastKnown: isLastKnown,
+          freshness: freshness,
           fractionLength: adjustmentFractionLength,
           adjust: adjust
         )

@@ -1,12 +1,23 @@
 import Foundation
 
+enum HomeAssistantConnectionEvent: Sendable, Equatable {
+  case message(Data)
+  case subscriptionsReady
+}
+
+struct HomeAssistantConnectionPublication: Sendable {
+  let buffered: [Data]
+  let subscriptionsReady: Bool
+  let stream: HomeAssistantConnectionEventSequence
+}
+
 struct HomeAssistantConnectionEventSequence: AsyncSequence, Sendable {
-  typealias Element = Data
+  typealias Element = HomeAssistantConnectionEvent
 
   struct AsyncIterator: AsyncIteratorProtocol {
     let buffer: HomeAssistantConnectionEventBuffer
 
-    mutating func next() async throws -> Data? {
+    mutating func next() async throws -> HomeAssistantConnectionEvent? {
       try await buffer.next()
     }
   }
@@ -19,27 +30,34 @@ struct HomeAssistantConnectionEventSequence: AsyncSequence, Sendable {
 }
 
 actor HomeAssistantConnectionEventBuffer {
-  private typealias Waiter = CheckedContinuation<Data?, any Error>
+  private typealias Waiter = CheckedContinuation<HomeAssistantConnectionEvent?, any Error>
 
-  private var events: [String: Data] = [:]
+  private var events: [String: HomeAssistantConnectionEvent] = [:]
   private var order: [String] = []
   private var waiter: Waiter?
   private var terminalError: (any Error)?
   private var isFinished = false
 
   func yield(_ data: Data) throws {
+    try yield(.message(data), key: HomeAssistantConnectionEventKey.key(for: data))
+  }
+
+  func subscriptionsReady() {
+    yield(.subscriptionsReady, key: "subscriptionsReady")
+  }
+
+  private func yield(_ event: HomeAssistantConnectionEvent, key: String) {
     guard !isFinished else { return }
     if let waiter {
       self.waiter = nil
-      waiter.resume(returning: data)
+      waiter.resume(returning: event)
       return
     }
-    let key = try HomeAssistantConnectionEventKey.key(for: data)
     if events[key] == nil { order.append(key) }
-    events[key] = data
+    events[key] = event
   }
 
-  func next() async throws -> Data? {
+  func next() async throws -> HomeAssistantConnectionEvent? {
     if !order.isEmpty {
       let key = order.removeFirst()
       return events.removeValue(forKey: key)

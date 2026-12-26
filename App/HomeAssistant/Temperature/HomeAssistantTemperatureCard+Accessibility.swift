@@ -36,7 +36,7 @@ extension HomeAssistantTemperatureCard {
           opening.isAvailable ? opening.value : nil
         }.map { "\($0.formatted(.number.precision(.fractionLength(0))))%" } ?? copy.unavailable
       let value = "\(powerStateLabel). \(copy.opening(name: reading.name)): \(openingValue)"
-      return isLastKnown ? copy.lastKnown(value) : value
+      return copy.freshnessValue(value, freshness: freshness)
     }
     let currentValue =
       reading.value.map {
@@ -55,7 +55,7 @@ extension HomeAssistantTemperatureCard {
       current: currentValue,
       target: targetValue
     )
-    return isLastKnown ? copy.lastKnown(value) : value
+    return copy.freshnessValue(value, freshness: freshness)
   }
 
   func temperatureAccessibilityValue(

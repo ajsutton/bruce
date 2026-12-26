@@ -43,7 +43,7 @@ extension HomeAssistantSession {
       isDisconnecting = false
       finishAuthenticationReplacement(operationEpoch: context.operationEpoch)
     }
-    try await withHomeAssistantPersistence(gate: persistenceGate) {
+    try await withHomeAssistantOperationGate(gate: persistenceGate) {
       try await credentialStore.delete()
       guard credentialGeneration == context.generation else {
         _ = try await HomeAssistantCredentialRecovery.repair(

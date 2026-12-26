@@ -17,6 +17,9 @@ actor HomeAssistantConnectionAttempt {
 
   private let now: @Sendable () -> TimeInterval
   private var nextCommandID = 1
+  private let commandGate = HomeAssistantOperationGate()
+  private var subscriptions: [Int: String] = [:]
+  private var confirmedSubscriptions: Set<String> = []
   private var responseStates: [Int: ResponseState] = [:]
   private var abandonedResponseCount = 0
   private var bufferedEvents: [String: Data] = [:]
@@ -46,6 +49,41 @@ actor HomeAssistantConnectionAttempt {
     return nextCommandID
   }
 
+  func sendCommand(
+    over connection: any HomeAssistantWebSocketConnection,
+    subscription eventType: String? = nil,
+    encode: (Int) throws -> Data
+  ) async throws -> Int {
+    try await withHomeAssistantOperationGate(gate: commandGate) {
+      let id = try allocateCommandID()
+      if let eventType { subscriptions[id] = eventType }
+      try await connection.send(try encode(id))
+      return id
+    }
+  }
+
+  func subscriptionEventType(for id: Int) -> String? {
+    subscriptions[id]
+  }
+
+  private var subscriptionsReady: Bool {
+    confirmedSubscriptions.count == HomeAssistantConnectionSupervisor.logicalEventTypes.count
+  }
+
+  private func recordSubscriptionResult(id: Int, data: Data) throws -> Bool {
+    guard let eventType = subscriptions[id] else { return false }
+    let response = try JSONDecoder().decode(HomeAssistantSubscriptionResult.self, from: data)
+    guard response.type == "result" else { throw HomeAssistantAPIError.invalidResponse }
+    if response.success {
+      guard confirmedSubscriptions.insert(eventType).inserted else {
+        throw HomeAssistantAPIError.invalidResponse
+      }
+      return subscriptionsReady
+    }
+    subscriptions[id] = nil
+    return false
+  }
+
   func receive(_ data: Data) async throws {
     guard !isFinished else { return }
     let envelope: HomeAssistantWebSocketEnvelope
@@ -58,7 +96,9 @@ actor HomeAssistantConnectionAttempt {
     switch envelope.type {
     case "result", "pong":
       guard let id = envelope.id else { throw HomeAssistantAPIError.invalidResponse }
+      let becameReady = try recordSubscriptionResult(id: id, data: data)
       try resolveResponse(id: id, result: .success(data))
+      if becameReady { await eventBuffer?.subscriptionsReady() }
     case "event":
       if isPublishingEvents {
         guard let eventBuffer else { throw CancellationError() }
@@ -123,10 +163,7 @@ actor HomeAssistantConnectionAttempt {
     }
   }
 
-  func beginPublishingEvents() throws -> (
-    buffered: [Data],
-    stream: HomeAssistantConnectionEventSequence
-  ) {
+  func beginPublishingEvents() throws -> HomeAssistantConnectionPublication {
     try ensureActive()
     let eventBuffer = HomeAssistantConnectionEventBuffer()
     self.eventBuffer = eventBuffer
@@ -134,7 +171,9 @@ actor HomeAssistantConnectionAttempt {
     isPublishingEvents = true
     let buffered = Array(bufferedEvents.values)
     bufferedEvents = [:]
-    return (buffered, stream)
+    return HomeAssistantConnectionPublication(
+      buffered: buffered, subscriptionsReady: subscriptionsReady, stream: stream
+    )
   }
 
   func finish(throwing error: (any Error)? = nil) {

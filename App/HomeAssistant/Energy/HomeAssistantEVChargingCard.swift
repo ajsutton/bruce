@@ -10,7 +10,7 @@ struct HomeAssistantEVChargingCard: View {
   let manageConnection: () -> Void
   let requestRefresh: () -> Void
 
-  private var copy: EVChargingCopy {
+  var copy: EVChargingCopy {
     EVChargingCopy(mode: mode)
   }
 
@@ -38,6 +38,7 @@ struct HomeAssistantEVChargingCard: View {
         isDecisionLive: decisionIsLive,
         isLoading: store.isLoading,
         isRefreshing: store.isRefreshing,
+        hasCurrentPartialData: store.hasCurrentPartialData,
         mode: mode
       )
 
@@ -168,42 +169,6 @@ struct HomeAssistantEVChargingCard: View {
     )
   }
 
-  private var status: String {
-    if store.isLoading && store.mode == nil {
-      return copy.checkingMode
-    }
-    if store.isRefreshing {
-      return store.mode.map { copy.lastKnown(copy.chargingModeDescription($0)) } ?? copy.updating
-    }
-    if !store.isLive {
-      return store.mode.map {
-        copy.lastKnown(copy.chargingModeDescription($0))
-      } ?? copy.modeUnavailable
-    }
-    return store.mode.map(copy.chargingModeDescription) ?? copy.modeUnavailable
-  }
-
-  private var progressLabel: String {
-    store.isChanging ? copy.changingChargingMode : copy.checkingChargingMode
-  }
-
-  private var accessibilityValue: String {
-    if store.isChanging {
-      return "\(store.mode.map(copy.chargingModeTitle) ?? copy.requestedMode). \(copy.updating)"
-    }
-    if store.isRefreshing {
-      return store.mode.map {
-        copy.updating(lastKnown: copy.chargingModeTitle($0))
-      } ?? copy.updating
-    }
-    if store.isLoading, let currentMode = store.mode {
-      return "\(copy.chargingModeTitle(currentMode)). \(copy.checkingCurrentMode)"
-    }
-    guard store.isLive else {
-      return store.mode.map { copy.lastKnown(copy.chargingModeTitle($0)) } ?? copy.unavailable
-    }
-    return store.mode.map(copy.chargingModeTitle) ?? copy.unavailable
-  }
 }
 
 extension HomeAssistantEVChargingCard {
@@ -320,12 +285,14 @@ extension HomeAssistantEVChargingCard {
       }
     guard decisionPresentation.intent != .unavailable else { return value }
     guard !decisionIsLive else { return value }
+    if store.hasCurrentPartialData { return copy.updating(value) }
     return decisionIsUpdating ? copy.updating(lastKnown: value) : copy.lastKnown(value)
   }
 
   private func metricAccessibilityValue(_ value: String) -> String {
     guard value != copy.unavailable else { return value }
     guard !decisionIsLive else { return value }
+    if store.hasCurrentPartialData { return copy.updating(value) }
     return decisionIsUpdating ? copy.updating(lastKnown: value) : copy.lastKnown(value)
   }
 

@@ -50,7 +50,7 @@
         reading: room,
         mode: .standard,
         isEnabled: true,
-        isLastKnown: false,
+        freshness: .live,
         fractionLength: 1,
         adjust: { _ in }
       )

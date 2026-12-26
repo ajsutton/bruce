@@ -281,7 +281,7 @@ extension HomeAssistantConnectionSupervisor {
     guard let apiError = error as? HomeAssistantAPIError else { return false }
     switch apiError {
     case .invalidResponse:
-      return !hasReachedLiveForAuthenticationSession
+      return !hasSynchronizedState
     case .noCredentials, .invalidServerURL, .unauthorized, .reauthenticationRequired,
       .incompatibleServer:
       return true
@@ -307,7 +307,7 @@ extension HomeAssistantConnectionSupervisor {
     if case .serverRejectedRequest(let statusCode, _) = error {
       return statusCode != 429 && statusCode < 500
     }
-    return !hasReachedLiveForAuthenticationSession
+    return !hasSynchronizedState
   }
 
   private func canTryAlternateRoute(after error: any Error) async -> Bool {

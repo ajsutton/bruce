@@ -14,7 +14,7 @@ struct HomeAssistantAirConditionerCard: View {
   let showsControls: Bool
   let isControlEnabled: Bool
   let isControlling: Bool
-  let isLastKnown: Bool
+  let freshness: HomeAssistantTemperatureFreshness
   let targetValueFractionLength: Int
   let climatePresets: [HomeAssistantClimatePreset]
   let selectedClimatePresetID: HomeAssistantClimatePreset.Identifier?
@@ -32,7 +32,7 @@ struct HomeAssistantAirConditionerCard: View {
     showsControls: Bool = false,
     isControlEnabled: Bool = false,
     isControlling: Bool = false,
-    isLastKnown: Bool = false,
+    freshness: HomeAssistantTemperatureFreshness = .live,
     targetValueFractionLength: Int = 1,
     climatePresets: [HomeAssistantClimatePreset] = [],
     selectedClimatePresetID: HomeAssistantClimatePreset.Identifier? = nil,
@@ -49,7 +49,7 @@ struct HomeAssistantAirConditionerCard: View {
     self.showsControls = showsControls
     self.isControlEnabled = isControlEnabled
     self.isControlling = isControlling
-    self.isLastKnown = isLastKnown
+    self.freshness = freshness
     self.targetValueFractionLength = targetValueFractionLength
     self.climatePresets = climatePresets
     self.selectedClimatePresetID = selectedClimatePresetID
@@ -124,7 +124,7 @@ struct HomeAssistantAirConditionerCard: View {
       y: 5
     )
     .accessibilityElement(children: .contain)
-    .accessibilityValue(isLastKnown ? copy.lastKnown : "")
+    .accessibilityValue(copy.freshnessLabel(freshness))
     .onChange(of: isControlEnabled, dismissModePickerWhenDisabled)
     .onChange(of: isControlling, dismissModePickerWhenUpdating)
   }
@@ -240,7 +240,7 @@ struct HomeAssistantAirConditionerCard: View {
       .accessibilityLabel(
         modePresentation.powerAccessibilityLabel(isControlling: isControlling)
       )
-      .accessibilityValue(isLastKnown ? copy.lastKnown : "")
+      .accessibilityValue(copy.freshnessLabel(freshness))
     } else {
       Image(systemName: modePresentation.symbol)
         .font(.system(size: isCondensed ? 20 : 28, weight: .semibold))
@@ -306,7 +306,7 @@ extension HomeAssistantAirConditionerCard {
       ? "\(modeSelectionPresentation.accessibilityLabel). \(copy.powerOffAccessibility)"
       : modeSelectionPresentation.accessibilityLabel
     let value = isControlling ? copy.inProgress : modeValue
-    return isLastKnown ? copy.lastKnown(value) : value
+    return copy.freshnessValue(value, freshness: freshness)
   }
 
   fileprivate func temperature(
@@ -363,7 +363,7 @@ extension HomeAssistantAirConditionerCard {
       .number.precision(.fractionLength(fractionLength))
     )
     let presentedValue = "\(formattedValue)\(reading.unit ?? "")"
-    return isLastKnown ? copy.lastKnown(presentedValue) : presentedValue
+    return copy.freshnessValue(presentedValue, freshness: freshness)
   }
 
   fileprivate func modeFont(isCondensed: Bool) -> Font {

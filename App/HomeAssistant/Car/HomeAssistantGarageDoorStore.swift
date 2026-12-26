@@ -6,6 +6,8 @@ final class HomeAssistantGarageDoorStore: ObservableObject {
   @Published private(set) var isLoading = false
   @Published private(set) var isLive: Bool
   @Published private(set) var isRefreshing = false
+  @Published private var isSynchronizing = false
+  var hasCurrentPartialData: Bool { isRefreshing && isSynchronizing }
   @Published var problem: Problem?
   @Published var controlsInFlight: [String: Set<Control>] = [:]
   @Published var pendingDoorCommands: [String: HomeAssistantGarageDoorCommand] = [:]
@@ -124,6 +126,9 @@ extension HomeAssistantGarageDoorStore {
   private func apply(
     _ update: HomeAssistantLiveUpdate<[HomeAssistantGarageDoorSnapshot]>
   ) {
+    let currentPartial: Bool
+    if case .synchronizing = update { currentPartial = true } else { currentPartial = false }
+    if isSynchronizing && !currentPartial { isSynchronizing = false }
     switch update {
     case .live(let doors):
       reconcileDoorCommands(with: doors)
@@ -134,12 +139,16 @@ extension HomeAssistantGarageDoorStore {
       isLive = true
       isRefreshing = false
       problem = nil
-    case .refreshing(let doors):
+    case .synchronizing(let doors), .refreshing(let doors):
       publish(doors)
       isLoading = false
       isLive = false
       isRefreshing = true
       problem = nil
+      if currentPartial {
+        hasCompletedDiscovery = true
+        if !isSynchronizing { isSynchronizing = true }
+      }
     case .reconnecting(let doors):
       publish(doors)
       isLoading = false

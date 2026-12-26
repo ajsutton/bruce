@@ -6,7 +6,7 @@ struct ZoneAdjustmentControl: View {
   let reading: HomeAssistantTemperatureReading
   let mode: BruceMode
   let isEnabled: Bool
-  let isLastKnown: Bool
+  let freshness: HomeAssistantTemperatureFreshness
   let fractionLength: Int
   let adjust: Action
 
@@ -112,6 +112,6 @@ struct ZoneAdjustmentControl: View {
       .number.precision(.fractionLength(reading.isSensorlessZone ? 0 : fractionLength))
     )
     let presentedValue = "\(formattedValue)\(reading.adjustmentUnit ?? "")"
-    return isLastKnown ? copy.lastKnown(presentedValue) : presentedValue
+    return copy.freshnessValue(presentedValue, freshness: freshness)
   }
 }

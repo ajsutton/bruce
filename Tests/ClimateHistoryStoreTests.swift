@@ -29,6 +29,33 @@ final class ClimateHistoryStoreTests: XCTestCase {
     withExtendedLifetime(subscription) {}
   }
 
+  func testSynchronizingStateStartsHistoryAndKeepsItWhenSubscriptionsFinish() async throws {
+    let source = ClimateHistoryTestSource()
+    let store = ClimateHistoryStore(source: source, loader: source, now: { source.now })
+    let task = Task { await store.observe(hours: 12) }
+    defer {
+      task.cancel()
+      source.finish()
+    }
+    await fulfillment(of: [source.subscribed], timeout: 1)
+    source.yield(.synchronizing(try source.states(), generation: UUID()))
+    await fulfillment(of: [source.started[0]], timeout: 1)
+    let loaded = expectation(description: "History installed during synchronization")
+    let subscription = store.$isLoading.dropFirst().filter { !$0 }.prefix(1).sink { _ in
+      loaded.fulfill()
+    }
+    source.complete(0, result: .success(source.history()))
+    await fulfillment(of: [loaded], timeout: 1)
+    XCTAssertEqual(store.history?.frames.last?.values["climate.lounge"]?.actual, 24)
+    XCTAssertFalse(store.isStale)
+    let consumed = source.expectDateRead()
+    source.yield(.live(try source.states(), generation: UUID()))
+    await fulfillment(of: [consumed], timeout: 1)
+    XCTAssertEqual(source.requestCount, 1)
+    XCTAssertNotNil(store.history)
+    withExtendedLifetime(subscription) {}
+  }
+
   func testBurstWhileLoadingDoesNotRefetchHistoryAndKeepsNewestSample() async throws {
     let source = ClimateHistoryTestSource()
     let store = ClimateHistoryStore(source: source, loader: source, now: { source.now })

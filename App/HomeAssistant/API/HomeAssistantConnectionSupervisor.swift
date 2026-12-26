@@ -35,7 +35,7 @@ actor HomeAssistantConnectionSupervisor: HomeAssistantStateLoading {
   var latestSnapshot = HomeAssistantStateReconciler.Snapshot()
   var registryGeneration = UUID()
   var liveSequence = 0
-  var hasReachedLiveForAuthenticationSession = false
+  var hasSynchronizedState = false
   var refreshedCredentialGeneration: Int?
   var requiresUserAction = false
   var terminalError: (any Error)?
@@ -166,7 +166,7 @@ actor HomeAssistantConnectionSupervisor: HomeAssistantStateLoading {
       failureCount = 0
       lastFailedURL = nil
       terminallyFailedURLs = []
-      hasReachedLiveForAuthenticationSession = false
+      hasSynchronizedState = false
       refreshedCredentialGeneration = nil
       requiresUserAction = false
       terminalError = nil

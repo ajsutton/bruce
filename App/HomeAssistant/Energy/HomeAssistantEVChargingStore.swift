@@ -10,6 +10,8 @@ final class HomeAssistantEVChargingStore: ObservableObject {
   @Published var isLoading = false
   @Published var isLive = false
   @Published var isRefreshing = false
+  @Published var isSynchronizing = false
+  var hasCurrentPartialData: Bool { isRefreshing && isSynchronizing }
   @Published var isChanging = false
   @Published var showsProgress = false
   @Published var problem: Problem?

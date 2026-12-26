@@ -7,6 +7,11 @@ final class HomeAssistantTemperatureStore: ObservableObject {
   @Published private(set) var isLoading = false
   @Published private(set) var isLive = false
   @Published private(set) var isRefreshing = false
+  @Published private var isSynchronizing = false
+  var displayedFreshness: HomeAssistantTemperatureFreshness {
+    if isLive { return .live }
+    return isRefreshing && isSynchronizing ? .updating : .lastKnown
+  }
   @Published private(set) var problem: Problem?
   @Published var controllingEntityIDs: Set<String> = []
   @Published var controlProblem: ControlProblem?
@@ -185,7 +190,9 @@ final class HomeAssistantTemperatureStore: ObservableObject {
 
   private func apply(_ update: HomeAssistantTemperatureUpdate) {
     let loadedReadings = update.readings
-    if update.isLive || !loadedReadings.isEmpty || serverReadings.isEmpty {
+    if isSynchronizing && !update.isSynchronizing { isSynchronizing = false }
+    if update.isLive || update.isSynchronizing || !loadedReadings.isEmpty || serverReadings.isEmpty
+    {
       serverReadings = loadedReadings
     }
     switch update {
@@ -203,10 +210,11 @@ final class HomeAssistantTemperatureStore: ObservableObject {
       if isLoading || !isLive || isRefreshing || problem != nil {
         (isLoading, isLive, isRefreshing, problem) = (false, true, false, nil)
       }
-    case .refreshing:
+    case .refreshing, .synchronizing:
       liveWaiters.keys.forEach { liveWaiters[$0]?.sawControl = true }
       publishReadings()
       (isLoading, isLive, isRefreshing, problem) = (false, false, true, nil)
+      if update.isSynchronizing && !isSynchronizing { isSynchronizing = true }
     case .reconnecting:
       liveWaiters.keys.forEach { liveWaiters[$0]?.sawControl = true }
       publishReadings()

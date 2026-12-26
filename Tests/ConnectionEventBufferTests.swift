@@ -45,7 +45,9 @@ final class ConnectionEventBufferTests: XCTestCase {
       let secondValue = try await iterator.next()
       let first = try XCTUnwrap(firstValue)
       let second = try XCTUnwrap(secondValue)
-      XCTAssertEqual([first, second], stateFirst ? [state, registry] : [registry, state])
+      XCTAssertEqual(
+        [first, second],
+        stateFirst ? [.message(state), .message(registry)] : [.message(registry), .message(state)])
       await attempt.finish()
     }
   }
@@ -75,8 +77,9 @@ final class ConnectionEventBufferTests: XCTestCase {
     var iterator = events.stream.makeAsyncIterator()
     let nextBedroom = try await iterator.next()
     let nextKitchen = try await iterator.next()
-    let bedroom = try XCTUnwrap(nextBedroom)
-    let kitchen = try XCTUnwrap(nextKitchen)
+    guard case .message(let bedroom) = try XCTUnwrap(nextBedroom),
+      case .message(let kitchen) = try XCTUnwrap(nextKitchen)
+    else { return XCTFail("Expected state messages") }
     await attempt.finish()
     let end = try await iterator.next()
 

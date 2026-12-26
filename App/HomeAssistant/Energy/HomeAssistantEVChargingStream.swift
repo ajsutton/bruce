@@ -63,20 +63,8 @@ struct HomeAssistantEVChargingStream: HomeAssistantEVCharging {
     lastUpdate: HomeAssistantEVChargingUpdate?
   ) -> HomeAssistantEVChargingUpdate? {
     switch update.phase {
-    case .live:
-      switch HomeAssistantEVChargingSnapshot.modeEntityDiscovery(in: update.states) {
-      case .absent:
-        return .absent
-      case .ambiguous:
-        return .unavailable(lastUpdate?.snapshot)
-      case .found:
-        break
-      }
-      do {
-        return .live(try HomeAssistantEVChargingSnapshot(states: update.states))
-      } catch {
-        return .unavailable(lastUpdate?.snapshot)
-      }
+    case .live, .synchronizing:
+      return currentUpdate(from: update, lastUpdate: lastUpdate)
     case .refreshing:
       return .refreshing(
         (try? HomeAssistantEVChargingSnapshot(states: update.states))
@@ -86,6 +74,28 @@ struct HomeAssistantEVChargingStream: HomeAssistantEVCharging {
       return .reconnecting(reconnectingSnapshot(from: update.states, lastUpdate: lastUpdate))
     case .unavailable:
       return .unavailable(reconnectingSnapshot(from: update.states, lastUpdate: lastUpdate))
+    }
+  }
+
+  private static func currentUpdate(
+    from update: HomeAssistantStateUpdate,
+    lastUpdate: HomeAssistantEVChargingUpdate?
+  ) -> HomeAssistantEVChargingUpdate {
+    // EV discovery depends only on the reconciled entity states, which are already current.
+    switch HomeAssistantEVChargingSnapshot.modeEntityDiscovery(in: update.states) {
+    case .absent:
+      return .absent
+    case .ambiguous:
+      return .unavailable(lastUpdate?.snapshot)
+    case .found:
+      break
+    }
+    do {
+      let snapshot = try HomeAssistantEVChargingSnapshot(states: update.states)
+      return update.phase == .synchronizing ? .synchronizing(snapshot) : .live(snapshot)
+    } catch {
+      return update.phase == .synchronizing
+        ? .refreshing(lastUpdate?.snapshot) : .unavailable(lastUpdate?.snapshot)
     }
   }
 
@@ -107,7 +117,7 @@ extension HomeAssistantEVChargingUpdate {
       nil
     case .live(let snapshot):
       snapshot
-    case .refreshing(let snapshot):
+    case .synchronizing(let snapshot), .refreshing(let snapshot):
       snapshot
     case .reconnecting(let snapshot):
       snapshot

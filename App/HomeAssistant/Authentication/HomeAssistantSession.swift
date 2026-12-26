@@ -16,7 +16,7 @@ actor HomeAssistantSession {
   let tokenRefresher: HomeAssistantTokenRefresher
   private let now: @Sendable () -> Date
   private let refreshLeeway: TimeInterval
-  let persistenceGate: HomeAssistantPersistenceGate
+  let persistenceGate: HomeAssistantOperationGate
   private let credentialEvents: HomeAssistantCredentialEvents?
   let rejectionWaiterRegistered: @Sendable (Int) -> Void
 
@@ -34,7 +34,7 @@ actor HomeAssistantSession {
     loader: any HomeAssistantHTTPDataLoading,
     now: @escaping @Sendable () -> Date = Date.init,
     refreshLeeway: TimeInterval = 60,
-    persistenceGate: HomeAssistantPersistenceGate = HomeAssistantPersistenceGate(),
+    persistenceGate: HomeAssistantOperationGate = HomeAssistantOperationGate(),
     credentialEvents: HomeAssistantCredentialEvents? = nil,
     refreshWaiterRegistered: @escaping @Sendable (Int) -> Void = { _ in },
     rejectionWaiterRegistered: @escaping @Sendable (Int) -> Void = { _ in }
@@ -61,7 +61,7 @@ actor HomeAssistantSession {
     let operationEpoch = authenticationOperationEpoch
     defer { finishAuthenticationReplacement(operationEpoch: operationEpoch) }
     await tokenRefresher.cancel()
-    return try await withHomeAssistantPersistence(gate: persistenceGate) {
+    return try await withHomeAssistantOperationGate(gate: persistenceGate) {
       let restoredCredentials = try await credentialStore.load()
       try Task.checkCancellation()
       guard credentialGeneration == generation else {
@@ -82,7 +82,7 @@ actor HomeAssistantSession {
     defer { finishAuthenticationReplacement(operationEpoch: operationEpoch) }
     let previousCredentials = credentials
     await tokenRefresher.cancel()
-    try await withHomeAssistantPersistence(gate: persistenceGate) {
+    try await withHomeAssistantOperationGate(gate: persistenceGate) {
       try await credentialStore.save(newCredentials)
       try await checkPersistenceCancellation(
         restoring: previousCredentials,
@@ -122,7 +122,7 @@ actor HomeAssistantSession {
     try Task.checkCancellation()
     var verifiedCredentials = newCredentials
     verifiedCredentials.lastSuccessfulURL = response.baseURL
-    try await withHomeAssistantPersistence(gate: persistenceGate) {
+    try await withHomeAssistantOperationGate(gate: persistenceGate) {
       try await credentialStore.save(verifiedCredentials)
       try await checkPersistenceCancellation(
         restoring: previousCredentials,
@@ -248,7 +248,7 @@ extension HomeAssistantSession {
     guard credentialGeneration == generation, credentials == original else {
       throw HomeAssistantAPIError.staleOperation
     }
-    try await withHomeAssistantPersistence(gate: persistenceGate) {
+    try await withHomeAssistantOperationGate(gate: persistenceGate) {
       try validateRefreshOperation(authenticationOperationEpoch)
       if credentials == refreshed { return }
       guard credentialGeneration == generation, credentials == original else {

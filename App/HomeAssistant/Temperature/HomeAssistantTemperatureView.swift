@@ -29,6 +29,7 @@ struct HomeAssistantTemperatureView: View {
 
   private var isAwaitingFirstLoad: Bool {
     !isConnecting && store.lastChecked == nil && store.problem == nil
+      && store.displayedFreshness != .updating
   }
 
   private var summary: HomeAssistantTemperatureSummary {
@@ -100,8 +101,8 @@ struct HomeAssistantTemperatureView: View {
       emptyState
     } else {
       VStack(spacing: 0) {
-        if isDisplayingLastKnown {
-          Text(copy.lastKnown)
+        if store.displayedFreshness != .live && !store.readings.isEmpty {
+          Text(copy.freshnessLabel(store.displayedFreshness))
             .font(.caption.weight(.medium))
             .foregroundStyle(problemForeground)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -127,7 +128,7 @@ struct HomeAssistantTemperatureView: View {
           showsControls: store.supportsControl,
           isControlEnabled: store.canControl(reading),
           isControlling: store.isControlling(entityID: reading.id),
-          isLastKnown: isDisplayingLastKnown,
+          freshness: store.displayedFreshness,
           targetValueFractionLength: summary.targetValueFractionLength,
           climatePresets: reading.id == summary.airConditioners.first?.id
             ? summary.climatePresets : [],
@@ -161,7 +162,7 @@ struct HomeAssistantTemperatureView: View {
           ForEach(summary.rooms) { reading in
             HomeAssistantClimateZoneCard(
               reading: reading, mode: mode, store: store,
-              isLastKnown: isDisplayingLastKnown,
+              freshness: store.displayedFreshness,
               targetValueFractionLength: summary.targetValueFractionLength
             )
             .equatable()
@@ -204,10 +205,6 @@ struct HomeAssistantTemperatureView: View {
 
   private var showsActivity: Bool {
     isConnecting || store.isLoading || isAwaitingFirstLoad
-  }
-
-  private var isDisplayingLastKnown: Bool {
-    !store.isLive && !store.readings.isEmpty
   }
 
   private var emptyState: some View {

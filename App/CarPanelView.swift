@@ -57,7 +57,7 @@ struct CarPanelView: View {
               HomeAssistantGarageDoorCard(
                 door: door,
                 isLive: garageDoorStore.isLive,
-                isRefreshing: garageDoorStore.isRefreshing,
+                hasCurrentPartialData: garageDoorStore.hasCurrentPartialData,
                 mode: mode,
                 isLightChanging: garageDoorStore.isControlling(
                   .light,

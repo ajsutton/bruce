@@ -48,7 +48,7 @@ struct HomeAssistantServerStatus: Equatable {
     switch update.phase {
     case .live:
       HomeAssistantServerStatus(phase: .live, lastSuccessfulUpdate: date)
-    case .refreshing:
+    case .refreshing, .synchronizing:
       HomeAssistantServerStatus(
         phase: .updating,
         lastSuccessfulUpdate: lastSuccessfulUpdate

@@ -7,6 +7,7 @@ struct HomeAssistantEVOperationalStatusView: View {
   let isDecisionLive: Bool
   let isLoading: Bool
   var isRefreshing = false
+  var hasCurrentPartialData = false
   let mode: BruceMode
 
   private var copy: EVChargingCopy {
@@ -49,7 +50,8 @@ struct HomeAssistantEVOperationalStatusView: View {
       return copy.checkingChargerStatus
     }
     if isRefreshing, activity != .unavailable {
-      return copy.updating(lastKnown: presentation.text)
+      return hasCurrentPartialData
+        ? copy.updating(presentation.text) : copy.updating(lastKnown: presentation.text)
     }
     if displaysDecisionExplanation {
       return displayedText
@@ -66,7 +68,9 @@ struct HomeAssistantEVOperationalStatusView: View {
       return copy.checkingChargerStatus
     }
     if isRefreshing, activity != .unavailable {
-      return copy.updating(lastKnown: presentation.accessibilityText)
+      return hasCurrentPartialData
+        ? copy.updating(presentation.accessibilityText)
+        : copy.updating(lastKnown: presentation.accessibilityText)
     }
     if displaysDecisionExplanation {
       return displayedText

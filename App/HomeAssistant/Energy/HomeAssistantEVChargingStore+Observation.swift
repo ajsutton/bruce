@@ -84,6 +84,7 @@ extension HomeAssistantEVChargingStore {
   private func apply(
     _ presentation: HomeAssistantEVChargingLiveSubscription.Presentation
   ) {
+    if isSynchronizing && !presentation.isSynchronizing { isSynchronizing = false }
     (mode, activity, decision) = (
       presentation.mode, presentation.activity, presentation.decision
     )
@@ -94,6 +95,7 @@ extension HomeAssistantEVChargingStore {
       presentation.isDecisionLive
     )
     isRefreshing = presentation.isRefreshing
+    if !isSynchronizing && presentation.isSynchronizing { isSynchronizing = true }
     problem = presentation.problem
     if presentation.finishesProgress { finishProgress() }
   }

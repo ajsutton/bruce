@@ -12,7 +12,7 @@ extension HomeAssistantTemperatureCard: Equatable {
       && lhs.isControlEnabled == rhs.isControlEnabled
       && lhs.isControlling == rhs.isControlling
       && lhs.isAdjustmentControlling == rhs.isAdjustmentControlling
-      && lhs.isLastKnown == rhs.isLastKnown
+      && lhs.freshness == rhs.freshness
       && lhs.showsAdjustmentControl == rhs.showsAdjustmentControl
       && lhs.adjustmentFractionLength == rhs.adjustmentFractionLength
   }
@@ -37,7 +37,7 @@ extension HomeAssistantAirConditionerCard: Equatable {
       && lhs.showsControls == rhs.showsControls
       && lhs.isControlEnabled == rhs.isControlEnabled
       && lhs.isControlling == rhs.isControlling
-      && lhs.isLastKnown == rhs.isLastKnown
+      && lhs.freshness == rhs.freshness
       && lhs.targetValueFractionLength == rhs.targetValueFractionLength
       && lhs.climatePresets == rhs.climatePresets
       && lhs.selectedClimatePresetID == rhs.selectedClimatePresetID

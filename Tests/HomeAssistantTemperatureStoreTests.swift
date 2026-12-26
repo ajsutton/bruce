@@ -197,6 +197,34 @@ final class HomeAssistantTemperatureStoreTests: XCTestCase {
     withExtendedLifetime(liveSubscription) {}
   }
 
+  func testCurrentPartialReadingsAreUpdatingButCachedFallbackIsLastKnown() async {
+    let loader = ControlledTemperatureLoader(requestCount: 1)
+    let store = HomeAssistantTemperatureStore(loader: loader)
+    let load = Task { await store.load() }
+    defer { load.cancel() }
+    await fulfillment(of: [loader.started(at: 0)], timeout: 1)
+    let current = [reading(id: "current")]
+    let gotCurrent = expectation(description: "Current partial readings")
+    let currentObservation = store.$readings.filter { $0 == current }.prefix(1).sink { _ in
+      gotCurrent.fulfill()
+    }
+    loader.yieldRequest(0, update: .synchronizing(current))
+    await fulfillment(of: [gotCurrent], timeout: 1)
+    XCTAssertEqual(store.displayedFreshness, .updating)
+    XCTAssertFalse(store.isLive)
+    let cached = [reading(id: "cached")]
+    let gotCached = expectation(description: "Cached readings")
+    let cachedObservation = store.$readings.filter { $0 == cached }.prefix(1).sink { _ in
+      gotCached.fulfill()
+    }
+    loader.yieldRequest(0, update: .refreshing(cached))
+    await fulfillment(of: [gotCached], timeout: 1)
+    XCTAssertEqual(store.displayedFreshness, .lastKnown)
+    loader.finishRequest(0)
+    await load.value
+    withExtendedLifetime([currentObservation, cachedObservation]) {}
+  }
+
   private func reading(id: String) -> HomeAssistantTemperatureReading {
     HomeAssistantTemperatureReading(
       id: id,

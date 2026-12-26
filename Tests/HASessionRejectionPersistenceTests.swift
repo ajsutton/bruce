@@ -142,7 +142,7 @@ final class HASessionRejectionPersistenceTests: XCTestCase {
     fixture: SessionFixture,
     store: any HomeAssistantCredentialStoring,
     refreshLoader: BlockingHomeAssistantLoader,
-    persistenceGate: HomeAssistantPersistenceGate = HomeAssistantPersistenceGate(),
+    persistenceGate: HomeAssistantOperationGate = HomeAssistantOperationGate(),
     refreshWaiterRegistered: @escaping @Sendable (Int) -> Void,
     rejectionWaiterRegistered: @escaping @Sendable (Int) -> Void
   ) -> HomeAssistantSession {

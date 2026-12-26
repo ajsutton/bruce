@@ -6,7 +6,7 @@ final class HomeAssistantSessionReadRaceTests: XCTestCase {
   func testInstallIntentMakesAnOlderReadStaleBeforePersistenceCompletes() async throws {
     let fixture = SessionFixture()
     let installQueued = expectation(description: "Replacement install queued")
-    let persistenceGate = HomeAssistantPersistenceGate {
+    let persistenceGate = HomeAssistantOperationGate {
       installQueued.fulfill()
     }
     let apiLoader = OrderedBlockingHomeAssistantLoader(requestCount: 1)
@@ -47,7 +47,7 @@ final class HomeAssistantSessionReadRaceTests: XCTestCase {
   func testInstallIntentPreventsOlderUnauthorizedReadFromRefreshing() async throws {
     let fixture = SessionFixture()
     let installQueued = expectation(description: "Replacement install queued")
-    let persistenceGate = HomeAssistantPersistenceGate {
+    let persistenceGate = HomeAssistantOperationGate {
       installQueued.fulfill()
     }
     let apiLoader = OrderedBlockingHomeAssistantLoader(requestCount: 1)
@@ -89,7 +89,7 @@ final class HomeAssistantSessionReadRaceTests: XCTestCase {
   func testInstallIntentPreventsOlderWebSocketRejection() async throws {
     let fixture = SessionFixture()
     let installQueued = expectation(description: "Replacement install queued")
-    let persistenceGate = HomeAssistantPersistenceGate {
+    let persistenceGate = HomeAssistantOperationGate {
       installQueued.fulfill()
     }
     let session = HomeAssistantSession(
@@ -136,7 +136,7 @@ final class HomeAssistantSessionReadRaceTests: XCTestCase {
   func testCredentialRejectionIntentMakesOlderReadStale() async throws {
     let fixture = SessionFixture()
     let queue = ReadRacePersistenceQueue()
-    let persistenceGate = HomeAssistantPersistenceGate(waiterQueued: queue.didQueue)
+    let persistenceGate = HomeAssistantOperationGate(waiterQueued: queue.didQueue)
     let session = HomeAssistantSession(
       credentialStore: fixture.store,
       authenticationClient: HomeAssistantAuthenticationClient(

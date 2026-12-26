@@ -1,6 +1,7 @@
 enum HomeAssistantEVChargingUpdate: Equatable, Sendable {
   case absent
   case live(HomeAssistantEVChargingSnapshot)
+  case synchronizing(HomeAssistantEVChargingSnapshot?)
   case refreshing(HomeAssistantEVChargingSnapshot?)
   case reconnecting(HomeAssistantEVChargingSnapshot?)
   case unavailable(HomeAssistantEVChargingSnapshot?)
@@ -52,13 +53,15 @@ extension HomeAssistantEVChargingUpdate: HomeAssistantBufferedUpdate {
   var isLiveUpdate: Bool {
     switch self {
     case .absent, .live: true
-    case .refreshing, .reconnecting, .unavailable: false
+    case .synchronizing, .refreshing, .reconnecting, .unavailable: false
     }
   }
 
   func preservingControlTransition(from dropped: Self) -> Self? {
     guard isLiveUpdate else { return nil }
     return switch dropped {
+    case .synchronizing:
+      .synchronizing(snapshot)
     case .refreshing:
       .refreshing(snapshot)
     case .reconnecting:

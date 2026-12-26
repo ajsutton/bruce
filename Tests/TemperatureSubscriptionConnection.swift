@@ -229,7 +229,7 @@ func snapshot(
   switch try XCTUnwrap(update) {
   case .live(let readings):
     return readings
-  case .refreshing, .reconnecting, .unavailable:
+  case .synchronizing, .refreshing, .reconnecting, .unavailable:
     throw HomeAssistantAPIError.invalidResponse
   }
 }

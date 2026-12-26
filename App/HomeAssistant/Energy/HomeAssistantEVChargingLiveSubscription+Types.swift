@@ -14,6 +14,7 @@ extension HomeAssistantEVChargingLiveSubscription {
     let isActivityLive: Bool
     let isDecisionLive: Bool
     let isRefreshing: Bool
+    var isSynchronizing = false
     let problem: HomeAssistantEVChargingStore.Problem?
     let finishesProgress: Bool
   }

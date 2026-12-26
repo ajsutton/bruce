@@ -103,6 +103,38 @@ final class HomeAssistantGarageDoorStoreTests: XCTestCase {
     await observation.value
   }
 
+  func testCurrentPartialDoorStateIsDistinctFromCachedRefreshingState() async {
+    let loader = StreamingGarageDoorLoader()
+    let store = HomeAssistantGarageDoorStore(loader: loader)
+    let observation = Task { await store.synchronize(with: .ready(credentials)) }
+    defer { observation.cancel() }
+    await fulfillment(of: [loader.started], timeout: 1)
+    loader.yield(.synchronizing([door(state: .opening)]))
+    await waitForDoorState(.opening, in: store)
+    XCTAssertTrue(store.hasCurrentPartialData)
+    XCTAssertFalse(store.isLive)
+    loader.yield(.refreshing([door(state: .closed)]))
+    await waitForDoorState(.closed, in: store)
+    XCTAssertFalse(store.hasCurrentPartialData)
+    observation.cancel()
+    await observation.value
+  }
+
+  func testSynchronizingEmptyRegistryCompletesGarageDiscovery() async {
+    let loader = StreamingGarageDoorLoader()
+    let store = HomeAssistantGarageDoorStore(loader: loader)
+    let observation = Task { await store.synchronize(with: .ready(credentials)) }
+    defer { observation.cancel() }
+    await fulfillment(of: [loader.started], timeout: 1)
+    loader.yield(.synchronizing([]))
+    await waitForValue(store.$hasCompletedDiscovery, matching: true)
+    XCTAssertTrue(store.doors.isEmpty)
+    XCTAssertFalse(store.isLive)
+    XCTAssertNil(store.problem)
+    observation.cancel()
+    await observation.value
+  }
+
   func testUnavailableStateDoesNotConfirmStop() async {
     let loader = StreamingGarageDoorLoader()
     let store = HomeAssistantGarageDoorStore(

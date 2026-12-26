@@ -5,7 +5,7 @@ struct HomeAssistantGarageDoorCard: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   let door: HomeAssistantGarageDoorSnapshot
   let isLive: Bool
-  let isRefreshing: Bool
+  let hasCurrentPartialData: Bool
   let mode: BruceMode
   let isLightChanging: Bool
   let isLockChanging: Bool
@@ -108,7 +108,7 @@ struct HomeAssistantGarageDoorCard: View {
         .foregroundStyle(primaryForeground)
 
         if !isLive {
-          Text(copy.lastKnown)
+          Text(hasCurrentPartialData ? copy.updating : copy.lastKnown)
             .font(.caption.weight(.medium))
             .foregroundStyle(secondaryForeground)
         }
@@ -154,7 +154,7 @@ struct HomeAssistantGarageDoorCard: View {
         icon: configuration.icon,
         isChanging: configuration.isChanging
       )
-      .foregroundStyle(isLive || isRefreshing ? configuration.color : .secondary)
+      .foregroundStyle(isLive || hasCurrentPartialData ? configuration.color : .secondary)
       .frame(width: 44, height: 44)
       .contentShape(Rectangle())
       .background {
@@ -172,7 +172,7 @@ struct HomeAssistantGarageDoorCard: View {
 
   private func accessibilityValue(_ value: String) -> String {
     guard !isLive else { return value }
-    return "\(isRefreshing ? copy.updating : copy.lastKnown). \(value)"
+    return "\(hasCurrentPartialData ? copy.updating : copy.lastKnown). \(value)"
   }
 
   @ViewBuilder

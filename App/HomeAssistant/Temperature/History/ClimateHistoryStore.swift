@@ -97,7 +97,7 @@ final class ClimateHistoryStore: ObservableObject {
   }
 
   private func receive(_ update: HomeAssistantStateUpdate) {
-    guard update.phase == .live else {
+    guard update.hasCurrentStates else {
       cancelLoad()
       cancelSample()
       needsBackfill = true

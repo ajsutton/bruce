@@ -109,6 +109,8 @@ struct HomeAssistantTemperatureStream: HomeAssistantTemperatureLoading {
     switch update.phase {
     case .live:
       return .live(readings)
+    case .synchronizing:
+      return .synchronizing(readings)
     case .refreshing:
       return .refreshing(readings)
     case .reconnecting:
@@ -210,7 +212,7 @@ private actor HomeAssistantTemperatureUpdateProducer {
     guard !isFinished else { return }
     latestStateUpdate = update
     switch update.phase {
-    case .live:
+    case .live, .synchronizing:
       if contextSourceGeneration != update.generation,
         terminallyFailedSourceGeneration != update.generation
       {
@@ -308,7 +310,7 @@ private actor HomeAssistantTemperatureUpdateProducer {
       contextSourceGeneration == stateUpdate.generation
     else {
       switch stateUpdate.phase {
-      case .refreshing:
+      case .refreshing, .synchronizing:
         yield(.refreshing(cachedReadings))
       case .reconnecting:
         yield(.reconnecting(cachedReadings))
@@ -329,7 +331,7 @@ private actor HomeAssistantTemperatureUpdateProducer {
   private func yield(_ update: HomeAssistantTemperatureUpdate) {
     guard update != lastPublishedUpdate else { return }
     switch update {
-    case .live(let readings), .refreshing(let readings),
+    case .live(let readings), .synchronizing(let readings), .refreshing(let readings),
       .reconnecting(let readings), .unavailable(let readings):
       cachedReadings = readings
     }

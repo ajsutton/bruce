@@ -231,7 +231,7 @@ extension HomeAssistantHomeEnergyStore {
     switch update {
     case .live(let snapshot):
       applyLive(snapshot)
-    case .refreshing(let snapshot):
+    case .synchronizing(let snapshot), .refreshing(let snapshot):
       applyRefreshing(snapshot)
     case .reconnecting(let snapshot):
       applyReconnecting(snapshot)

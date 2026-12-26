@@ -1,6 +1,6 @@
 import Foundation
 
-struct HomeAssistantAttemptContext {
+struct HomeAssistantAttemptContext: Sendable {
   let id: UUID
   let startedAt: TimeInterval
   let access: HomeAssistantWebSocketAccess
@@ -9,7 +9,7 @@ struct HomeAssistantAttemptContext {
 }
 
 struct HomeAssistantSynchronizedAttempt {
-  let subscriptions: [Int: String]
+  var subscriptionsReady: Bool
   let events: HomeAssistantConnectionEventSequence
   var snapshot: HomeAssistantStateReconciler.Snapshot
   var generation: UUID

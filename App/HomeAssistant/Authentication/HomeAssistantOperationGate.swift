@@ -1,6 +1,6 @@
 import Foundation
 
-actor HomeAssistantPersistenceGate {
+actor HomeAssistantOperationGate {
   private struct Waiter {
     let id: UUID
     let continuation: CheckedContinuation<Void, any Error>
@@ -61,9 +61,9 @@ actor HomeAssistantPersistenceGate {
   }
 }
 
-func withHomeAssistantPersistence<T: Sendable>(
+func withHomeAssistantOperationGate<T: Sendable>(
   isolation: isolated (any Actor)? = #isolation,
-  gate: HomeAssistantPersistenceGate,
+  gate: HomeAssistantOperationGate,
   operation: () async throws -> T
 ) async throws -> T {
   try await gate.acquire()

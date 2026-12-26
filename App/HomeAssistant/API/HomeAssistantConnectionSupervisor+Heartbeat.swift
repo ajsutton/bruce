@@ -56,10 +56,9 @@ extension HomeAssistantConnectionSupervisor {
     connection: any HomeAssistantWebSocketConnection,
     attempt: HomeAssistantConnectionAttempt
   ) async throws {
-    let id = try await attempt.allocateCommandID()
-    try await connection.send(
-      JSONEncoder().encode(HomeAssistantPingCommand(id: id, type: "ping"))
-    )
+    let id = try await attempt.sendCommand(over: connection) {
+      try JSONEncoder().encode(HomeAssistantPingCommand(id: $0, type: "ping"))
+    }
     let response = try await withThrowingTaskGroup(of: Data.self) { group in
       group.addTask { try await attempt.response(for: id) }
       group.addTask { [clock, heartbeatResponseDeadline, attempt] in

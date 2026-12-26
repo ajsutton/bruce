@@ -115,37 +115,26 @@ final class ConnectionSupervisorRouteTests: XCTestCase {
     await probe.cancel()
   }
 
-  func testSubscriptionsArePipelinedAndSnapshotWaitsForEveryAcknowledgement() async throws {
-    let fixture = SupervisorFixture(snapshotValues: [24])
+  func testAlternateRouteCanRestoreStatesWhenFirstRouteRejectsStateSubscription() async throws {
+    let fixture = SupervisorFixture(snapshotValues: [24], externalURL: homeExternalURL)
     try await fixture.install()
-    let connection = ScriptedHomeAssistantConnection(blocksSubscriptions: true)
-    let connector = ScriptedHomeAssistantConnector(connections: [connection])
+    let first = ScriptedHomeAssistantConnection(blocksSubscriptions: true)
+    let losingRoute = ScriptedHomeAssistantConnection(blocksAuthentication: true)
+    let replacement = ScriptedHomeAssistantConnection(blocksSubscriptions: true)
+    let connector = ScriptedHomeAssistantConnector(connections: [first, losingRoute, replacement])
     let supervisor = fixture.makeSupervisor(connector: connector)
     let probe = AsyncThrowingStreamTestProbe(await supervisor.stateUpdates())
-    await fulfillment(of: [connection.subscriptionsSent], timeout: 5)
-    XCTAssertTrue(fixture.apiLoader.requests.isEmpty)
-    // Responses can arrive out of order. The snapshot must wait for the last one.
-    for id in (2...6).reversed() { connection.completeCommand(id: id) }
-    connection.completeCommand(id: 1)
-    await fulfillment(of: [probe.received(at: 0)], timeout: 5)
-    XCTAssertEqual(try probe.value(at: 0).phase, .live)
+    await fulfillment(of: [first.subscriptionsSent, losingRoute.cancelled], timeout: 5)
+    for id in 2...6 { first.completeCommand(id: id) }
+    first.completeCommand(id: 1, success: false)
+    await fulfillment(of: [first.cancelled, replacement.subscriptionsSent], timeout: 5)
+    for id in (1...6).reversed() { replacement.completeCommand(id: id) }
+    await fulfillment(of: [probe.received(at: 1)], timeout: 5)
+    XCTAssertEqual(try probe.value(at: 1).phase, .live)
+    XCTAssertEqual(connector.connectedURLs.map(\.absoluteString), expectedURLs + [expectedURLs[1]])
     XCTAssertEqual(fixture.apiLoader.requests.count, 1)
-    await probe.cancel()
-  }
-
-  func testRejectedFinalSubscriptionPreventsSnapshotAndLiveReadiness() async throws {
-    let fixture = SupervisorFixture(snapshotValues: [])
-    try await fixture.install()
-    let connection = ScriptedHomeAssistantConnection(blocksSubscriptions: true)
-    let supervisor = fixture.makeSupervisor(
-      connector: ScriptedHomeAssistantConnector(connections: [connection]))
-    let probe = AsyncThrowingStreamTestProbe(await supervisor.stateUpdates())
-    await fulfillment(of: [connection.subscriptionsSent], timeout: 5)
-    for id in 1...5 { connection.completeCommand(id: id) }
-    connection.completeCommand(id: 6, success: false)
-    await fulfillment(of: [probe.received(at: 0)], timeout: 5)
-    XCTAssertEqual(try probe.value(at: 0).phase, .unavailable)
-    XCTAssertTrue(fixture.apiLoader.requests.isEmpty)
+    XCTAssertFalse(first.subscriptionTypes.isEmpty)
+    XCTAssertEqual(first.subscriptionCount, 6)
     await probe.cancel()
   }
 
@@ -159,7 +148,7 @@ final class ConnectionSupervisorRouteTests: XCTestCase {
     winner.completeAuthentication()
     await fulfillment(of: [winner.subscriptionsSent], timeout: 5)
     clock.advance(by: 1)
-    for id in 1...6 { winner.completeCommand(id: id) }
+    for id in (1...6).reversed() { winner.completeCommand(id: id) }
     XCTAssertEqual(winner.subscriptionCount, 6)
     for loser in pair where loser !== winner {
       XCTAssertTrue(loser.isCancelled)
