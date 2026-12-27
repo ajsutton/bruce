@@ -3,10 +3,13 @@ import SwiftUI
 struct HomeAssistantBatteryControlCard: View {
   @Environment(\.colorScheme) private var colorScheme
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  @ScaledMetric(relativeTo: .body) private var wideMinimumWidth = 900.0
+  @ScaledMetric(relativeTo: .body) private var inlineMinimumWidth = 600.0
   @ObservedObject var store: HomeAssistantBatteryControlStore
   let mode: BruceMode
   @State private var showsOverrideForm = false
   @State private var showsExportProgress = false
+  @State private var layout = BatteryControlLayout.stacked
 
   private var copy: BatteryControlCopy { BatteryControlCopy(mode: mode) }
 
@@ -31,33 +34,8 @@ struct HomeAssistantBatteryControlCard: View {
     }
   }
 
-  private func card(now: Date) -> some View {
-    VStack(alignment: .leading, spacing: 14) {
-      Text(copy.title)
-        .font(.headline)
-        .fixedSize(horizontal: false, vertical: true)
-      if store.snapshot.overrideState != .absent {
-        overrideContent(now: now)
-        if store.overrideChangeUnconfirmed { problemView(copy.overrideUnconfirmed) }
-      }
-      if store.snapshot.overrideState != .absent, store.snapshot.autoExport != .absent {
-        Divider()
-      }
-      if store.snapshot.autoExport != .absent {
-        autoExportContent(now: now)
-        if store.autoExportChangeUnconfirmed { problemView(copy.exportUnconfirmed) }
-      }
-    }
-    .foregroundStyle(mode.isFullBruce ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(16)
-    .background(cardBackground, in: RoundedRectangle(cornerRadius: 20))
-    .overlay { RoundedRectangle(cornerRadius: 20).stroke(borderColor, lineWidth: 1) }
-    .shadow(color: .black.opacity(mode.isFullBruce ? 0.2 : 0.1), radius: 10, y: 4)
-  }
-
   @ViewBuilder
-  private func overrideContent(now: Date) -> some View {
+  private func overrideContent(now: Date, placesActionInline: Bool) -> some View {
     switch store.snapshot.overrideState {
     case .active(let active):
       overrideStatus(active: active, now: now)
@@ -67,7 +45,9 @@ struct HomeAssistantBatteryControlCard: View {
         Text(isCancellingOverride ? copy.cancelling : copy.cancelOverride)
           .foregroundStyle(.red)
       }
-      .buttonStyle(BatteryOverrideActionStyle())
+      .buttonStyle(
+        BatteryOverrideActionStyle(fillsWidth: !placesActionInline)
+      )
       .fixedSize(horizontal: false, vertical: true)
       .disabled(!store.canSend(.cancel(active), at: now))
     case .inactive:
@@ -85,7 +65,9 @@ struct HomeAssistantBatteryControlCard: View {
         Text(isStartingOverride ? copy.starting : copy.setOverride)
           .foregroundStyle(mode.accentColor)
       }
-      .buttonStyle(BatteryOverrideActionStyle())
+      .buttonStyle(
+        BatteryOverrideActionStyle(fillsWidth: !placesActionInline)
+      )
       .fixedSize(horizontal: false, vertical: true)
       .disabled(!store.canSend(.start(mode: .hold, minutes: 60, powerLimit: nil), at: now))
     case .unavailable:
@@ -151,13 +133,12 @@ struct HomeAssistantBatteryControlCard: View {
       HStack(spacing: 12) {
         statusIcon(symbol, color: color)
         content().fixedSize(horizontal: false, vertical: true)
-        Spacer(minLength: 0)
       }
     }
   }
 
   @ViewBuilder
-  private func autoExportContent(now: Date) -> some View {
+  private func autoExportContent(now: Date, usesCompactLayout: Bool) -> some View {
     if let enabled = store.snapshot.autoExport.value {
       let displayed = store.displayedAutoExport ?? enabled
       let layout =
@@ -176,7 +157,7 @@ struct HomeAssistantBatteryControlCard: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityHidden(true)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: usesCompactLayout ? nil : .infinity, alignment: .leading)
         HStack(spacing: 6) {
           ZStack {
             if showsExportProgress && isChangingExport {
@@ -247,15 +228,99 @@ struct HomeAssistantBatteryControlCard: View {
   }
 }
 
+extension HomeAssistantBatteryControlCard {
+  private var usesWideLayout: Bool {
+    layout == .wide && !dynamicTypeSize.isAccessibilitySize
+  }
+
+  private var usesInlineAction: Bool {
+    layout != .stacked && !dynamicTypeSize.isAccessibilitySize
+  }
+
+  private func card(now: Date) -> some View {
+    let wideWidth = wideMinimumWidth
+    let inlineWidth = inlineMinimumWidth
+    return VStack(alignment: .leading, spacing: 14) {
+      Text(copy.title)
+        .font(.headline)
+        .fixedSize(horizontal: false, vertical: true)
+      controls(now: now)
+    }
+    .foregroundStyle(mode.isFullBruce ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(16)
+    .background(cardBackground, in: RoundedRectangle(cornerRadius: 20))
+    .overlay { RoundedRectangle(cornerRadius: 20).stroke(borderColor, lineWidth: 1) }
+    .shadow(color: .black.opacity(mode.isFullBruce ? 0.2 : 0.1), radius: 10, y: 4)
+    .onGeometryChange(for: BatteryControlLayout.self) { geometry in
+      let width = geometry.size.width
+      if width >= wideWidth { return .wide }
+      if width >= inlineWidth { return .inlineAction }
+      return .stacked
+    } action: {
+      layout = $0
+    }
+  }
+
+  @ViewBuilder
+  private func controls(now: Date) -> some View {
+    let hasOverride = store.snapshot.overrideState != .absent
+    let hasAutoExport = store.snapshot.autoExport != .absent
+    if usesWideLayout, hasOverride, hasAutoExport {
+      HStack(alignment: .center, spacing: 24) {
+        overrideSection(now: now, placesActionInline: true)
+          .frame(maxWidth: .infinity, alignment: .leading)
+        Divider()
+        autoExportSection(now: now, usesCompactLayout: true)
+          .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      .fixedSize(horizontal: false, vertical: true)
+    } else {
+      VStack(alignment: .leading, spacing: 14) {
+        if hasOverride { overrideSection(now: now, placesActionInline: usesInlineAction) }
+        if hasOverride, hasAutoExport { Divider() }
+        if hasAutoExport { autoExportSection(now: now, usesCompactLayout: usesInlineAction) }
+      }
+    }
+  }
+
+  private func overrideSection(now: Date, placesActionInline: Bool) -> some View {
+    let layout =
+      placesActionInline
+      ? AnyLayout(HStackLayout(alignment: .center, spacing: 16))
+      : AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+    return VStack(alignment: .leading, spacing: 8) {
+      layout {
+        overrideContent(now: now, placesActionInline: placesActionInline)
+      }
+      if store.overrideChangeUnconfirmed { problemView(copy.overrideUnconfirmed) }
+    }
+  }
+
+  private func autoExportSection(now: Date, usesCompactLayout: Bool) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+      autoExportContent(now: now, usesCompactLayout: usesCompactLayout)
+      if store.autoExportChangeUnconfirmed { problemView(copy.exportUnconfirmed) }
+    }
+  }
+}
+
+private enum BatteryControlLayout: Equatable, Sendable {
+  case stacked
+  case inlineAction
+  case wide
+}
+
 private struct BatteryOverrideActionStyle: ButtonStyle {
   @Environment(\.isEnabled) private var isEnabled
+  let fillsWidth: Bool
 
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .font(.body.weight(.semibold))
       .multilineTextAlignment(.center)
       .lineLimit(nil)
-      .frame(maxWidth: .infinity)
+      .frame(maxWidth: fillsWidth ? .infinity : nil)
       .fixedSize(horizontal: false, vertical: true)
       .padding(.horizontal, 12)
       .padding(.vertical, 12)
@@ -288,3 +353,23 @@ private struct BatteryOverrideActionStyle: ButtonStyle {
   .frame(maxWidth: 390)
   .tint(BruceMode.standard.accentColor)
 }
+
+#if os(macOS)
+  #Preview("Medium battery controls") {
+    ScrollView {
+      HomeAssistantBatteryControlCard(store: DemoBatteryControl().makeStore(), mode: .standard)
+        .padding()
+    }
+    .frame(width: 740, height: 250)
+    .tint(BruceMode.standard.accentColor)
+  }
+
+  #Preview("Wide battery controls") {
+    ScrollView {
+      HomeAssistantBatteryControlCard(store: DemoBatteryControl().makeStore(), mode: .standard)
+        .padding()
+    }
+    .frame(width: 1200, height: 240)
+    .tint(BruceMode.standard.accentColor)
+  }
+#endif
