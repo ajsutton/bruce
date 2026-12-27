@@ -3,9 +3,6 @@ import SwiftUI
 struct BrucePanelsView: View {
   @Environment(\.colorScheme) private var colorScheme
   @AppStorage(BrucePanel.storageKey) private var savedPanel = BrucePanel.climate
-  #if os(iOS)
-    @State private var panelSwipeExclusionFrames: [CGRect] = []
-  #endif
   let temperatureStore: HomeAssistantTemperatureStore
   let chargingStore: HomeAssistantEVChargingStore
   let garageDoorStore: HomeAssistantGarageDoorStore
@@ -76,11 +73,6 @@ struct BrucePanelsView: View {
       #endif
     }
     .background(mode.panelBackgroundColor(for: colorScheme).ignoresSafeArea())
-    #if os(iOS)
-      .onPreferenceChange(BrucePanelSwipeExclusionPreferenceKey.self) { frames in
-        panelSwipeExclusionFrames = frames
-      }
-    #endif
   }
 
   private var serverStatusView: some View {
@@ -152,12 +144,6 @@ extension BrucePanelsView {
         }
       }
       .tabViewStyle(.sidebarAdaptable)
-      .background {
-        BrucePanelSwipeGestureView(
-          selectedPanel: panelSelection,
-          exclusionFrames: panelSwipeExclusionFrames
-        )
-      }
     }
   #endif
 

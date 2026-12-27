@@ -39,13 +39,12 @@ final class BrucePanelNavigationUITests: XCTestCase {
     screen.selectClimate()
   }
 
-  func testSwipingAcrossPanelContentSelectsAdjacentTabsInOrder() {
+  func testSwipingAcrossPanelContentDoesNotChangeTheSelectedTab() {
     screen.launch()
 
-    screen.swipePanelLeft(to: .garage)
-    screen.swipePanelLeft(to: .energy)
-    screen.swipePanelRight(to: .garage)
-    screen.swipePanelRight(to: .climate)
+    screen.selectGarage()
+    screen.swipePanelLeft(whileViewing: .garage)
+    screen.swipePanelRight(whileViewing: .garage)
   }
 
   func testVerticalScrollingDoesNotChangeTheSelectedTab() {

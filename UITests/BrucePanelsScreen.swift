@@ -73,15 +73,23 @@ final class BrucePanelsScreen {
     )
   }
 
-  func swipePanelLeft(to panel: Panel) {
+  func selectGarage() {
+    select(
+      tabLabel: "Garage",
+      panelIdentifier: BruceAccessibilityIdentifier.carPanelSection,
+      name: "Garage"
+    )
+  }
+
+  func swipePanelLeft(whileViewing panel: Panel) {
     record("Swipe left across panel content")
-    swipe(panelSwipeSurface(selectedPanel), towards: .left)
+    swipe(panelSection(panel), towards: .left)
     waitForPanel(panel)
   }
 
-  func swipePanelRight(to panel: Panel) {
+  func swipePanelRight(whileViewing panel: Panel) {
     record("Swipe right across panel content")
-    swipe(panelSwipeSurface(selectedPanel), towards: .right)
+    swipe(panelSection(panel), towards: .right)
     waitForPanel(panel)
   }
 
@@ -160,12 +168,6 @@ final class BrucePanelsScreen {
     application.tabBars.buttons[label]
   }
 
-  private var selectedPanel: Panel {
-    if tab("Garage").isSelected { return .garage }
-    if tab("Energy").isSelected { return .energy }
-    return .climate
-  }
-
   private func panelSection(_ panel: Panel) -> XCUIElement {
     switch panel {
     case .climate:
@@ -175,10 +177,6 @@ final class BrucePanelsScreen {
     case .energy:
       self.panel(BruceAccessibilityIdentifier.energyPanelSection)
     }
-  }
-
-  private func panelSwipeSurface(_ panel: Panel) -> XCUIElement {
-    panelSection(panel)
   }
 
   private func waitForPanel(
