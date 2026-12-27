@@ -32,6 +32,16 @@ extension HomeAssistantHomeEnergyStore {
       && !priceHistoryStore.isLoading
   }
 
+  func reloadHistoryDiscardingReuse() {
+    discardHistoryReuse()
+    reloadHistory()
+  }
+
+  func discardHistoryReuse() {
+    canReuseHistoryAfterSuspension = false
+    historyReuseDeadline = nil
+  }
+
   func reloadHistory() {
     flowHistoryStore.reload()
     batteryHistoryStore.reload()

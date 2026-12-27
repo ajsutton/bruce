@@ -23,7 +23,8 @@ final class DemoSession: ObservableObject {
     let garage = DemoGarage()
     garageDoorStore = HomeAssistantGarageDoorStore(loader: garage, controller: garage)
     let energy = DemoEnergy()
-    homeEnergyStore = HomeAssistantHomeEnergyStore(loader: energy)
+    homeEnergyStore = HomeAssistantHomeEnergyStore(
+      loader: energy, batteryControlStore: DemoBatteryControl().makeStore())
     voiceStore = OpenClawVoiceStore(
       client: DemoVoiceClient(mode: mode), systemCall: DemoSystemCall(),
       makeAudio: { [audio] in audio }
@@ -34,12 +35,14 @@ final class DemoSession: ObservableObject {
     async let temperatures: Void = temperatureStore.load()
     async let charging: Void = chargingStore.observeUpdates()
     async let garage: Void = garageDoorStore.observeUpdates()
+    async let battery: Void = homeEnergyStore.batteryControlStore.observeUpdates()
     await homeEnergyStore.load()
     if !Task.isCancelled { homeEnergyStore.reloadHistory() }
-    _ = await (temperatures, charging, garage)
+    _ = await (temperatures, charging, garage, battery)
     temperatureStore.reset()
     garageDoorStore.reset()
     await chargingStore.synchronize(with: .signedOut)
+    homeEnergyStore.batteryControlStore.suspend()
     await homeEnergyStore.reset()?.value
   }
 

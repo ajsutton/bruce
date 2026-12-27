@@ -5,6 +5,7 @@ private enum HomeAssistantObservedFeature: CaseIterable {
   case charging
   case garageDoor
   case homeEnergy
+  case batteryControl
 }
 
 @MainActor
@@ -190,6 +191,10 @@ final class HomeAssistantObservationCoordinator: ObservableObject {
         { [garageDoorStore] in
           await garageDoorStore.synchronize(with: access)
         }
+      case .batteryControl:
+        { [homeEnergyStore] in
+          await homeEnergyStore.batteryControlStore.synchronize(with: access)
+        }
       case .homeEnergy:
         { [homeEnergyStore] in
           await homeEnergyStore.synchronize(
@@ -269,6 +274,7 @@ extension HomeAssistantObservationCoordinator {
     updatesSuspendedAt = now()
     suspendedAccess = access
     homeEnergyStore.prepareForActivitySuspension()
+    homeEnergyStore.batteryControlStore.suspend()
     if access?.isReady == true {
       serverStatus = HomeAssistantServerStatus(
         phase: .updating,
@@ -296,6 +302,7 @@ extension HomeAssistantObservationCoordinator {
     homeEnergyStore.resumeAfterActivitySuspension(
       historyReuseDeadline: homeEnergyHistoryReuseDeadline
     )
+    homeEnergyStore.batteryControlStore.resume()
     await setStateFeedActivity(true)
     guard !Task.isCancelled, self.access == access else { return }
     startServerStatusObservation(for: access)

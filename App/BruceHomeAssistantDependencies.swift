@@ -156,6 +156,8 @@ struct BruceHomeAssistantDependencies {
           commands: context.states
         )
       ),
+      batteryControlStore: HomeAssistantBatteryControlStore(
+        states: context.states, controller: context.apiClient),
       publishWidgetSnapshot: { snapshot, capturedAt in
         widgetPublisher.publish(snapshot, capturedAt: capturedAt)
       }

@@ -12,6 +12,7 @@ final class HomeAssistantHomeEnergyStore: ObservableObject {
   let flowHistoryStore: HomeEnergyFlowHistoryStore
   let batteryHistoryStore: HomeEnergyBatteryHistoryStore
   let priceHistoryStore: HomeEnergyPriceHistoryStore
+  let batteryControlStore: HomeAssistantBatteryControlStore
 
   private let loader: any HomeAssistantHomeEnergyLoading
   let now: @Sendable () -> Date
@@ -27,6 +28,7 @@ final class HomeAssistantHomeEnergyStore: ObservableObject {
 
   init(
     loader: any HomeAssistantHomeEnergyLoading,
+    batteryControlStore: HomeAssistantBatteryControlStore = HomeAssistantBatteryControlStore(),
     snapshot: HomeAssistantHomeEnergySnapshot = .unavailable,
     isLive: Bool = false,
     flowHistory: HomeEnergyFlowHistory = .empty,
@@ -46,6 +48,7 @@ final class HomeAssistantHomeEnergyStore: ObservableObject {
     now: @escaping @Sendable () -> Date = Date.init
   ) {
     self.loader = loader
+    self.batteryControlStore = batteryControlStore
     self.snapshot = snapshot
     self.isLive = isLive
     flowHistoryStore = HomeEnergyFlowHistoryStore(
@@ -377,16 +380,6 @@ extension HomeAssistantHomeEnergyStore {
   private var canStillReuseHistory: Bool {
     historyReuseDeadline.map { now() < $0 } == true
       && canReuseHistoryAfterSuspension
-  }
-
-  func reloadHistoryDiscardingReuse() {
-    discardHistoryReuse()
-    reloadHistory()
-  }
-
-  func discardHistoryReuse() {
-    canReuseHistoryAfterSuspension = false
-    historyReuseDeadline = nil
   }
 
   private func publishSnapshotIfChanged(

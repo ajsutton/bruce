@@ -40,6 +40,7 @@ struct EnergyPanelView: View {
         manageConnection: manageConnection,
         requestRefresh: requestRefresh
       )
+      HomeAssistantBatteryControlCard(store: homeEnergyStore.batteryControlStore, mode: mode)
       HomeAssistantHomeEnergyPriceChart(
         store: homeEnergyStore.priceHistoryStore,
         mode: mode
@@ -63,6 +64,7 @@ struct EnergyPanelView: View {
   EnergyPanelView(
     homeEnergyStore: HomeAssistantHomeEnergyStore(
       loader: PreviewHomeEnergyLoader(),
+      batteryControlStore: DemoBatteryControl().makeStore(),
       snapshot: PreviewHomeEnergyLoader.exportingSnapshot,
       isLive: true,
       flowHistory: PreviewHomeEnergyLoader.flowHistory,
@@ -80,6 +82,7 @@ struct EnergyPanelView: View {
   EnergyPanelView(
     homeEnergyStore: HomeAssistantHomeEnergyStore(
       loader: PreviewHomeEnergyLoader(),
+      batteryControlStore: DemoBatteryControl().makeStore(),
       snapshot: PreviewHomeEnergyLoader.importingSnapshot,
       isLive: true,
       flowHistory: PreviewHomeEnergyLoader.flowHistory,

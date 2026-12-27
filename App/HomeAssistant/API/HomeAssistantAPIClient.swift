@@ -124,8 +124,11 @@ struct HomeAssistantAPIClient:
     )
   }
 
-  func loadHomeAssistantStates() async throws -> [HomeAssistantState] {
-    let data = try await session.authenticatedGET(path: "api/states")
+  func loadHomeAssistantStates(
+    expectedContext: HomeAssistantRequestContext? = nil
+  ) async throws -> [HomeAssistantState] {
+    let data = try await session.authenticatedGET(
+      path: "api/states", expectedContext: expectedContext)
     do {
       let states = try JSONDecoder().decode([HomeAssistantState].self, from: data)
       guard Set(states.map(\.entityID)).count == states.count else {

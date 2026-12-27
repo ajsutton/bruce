@@ -6,6 +6,12 @@ struct HomeAssistantDisconnectContext: Sendable {
   fileprivate let operationEpoch: Int
 }
 
+struct HomeAssistantRequestContext: Equatable, Sendable {
+  let server: HomeAssistantServerIdentity
+  let sessionEpoch: Int
+  let operationEpoch: Int
+}
+
 private struct HomeAssistantUnauthorizedRequest: Sendable {
   let path: String
   let queryItems: [URLQueryItem]
@@ -73,8 +79,10 @@ extension HomeAssistantSession {
     queryItems: [URLQueryItem] = [],
     body: Data?,
     canRefreshAfterUnauthorized: Bool,
-    routeSelection: RouteSelection = .ordered
+    routeSelection: RouteSelection = .ordered,
+    expectedContext: HomeAssistantRequestContext? = nil
   ) async throws -> Data {
+    try validateRequestContext(expectedContext)
     guard !isDisconnecting else { throw HomeAssistantAPIError.noCredentials }
     if rejectedCredentialGeneration != nil {
       throw HomeAssistantAPIError.reauthenticationRequired
@@ -97,6 +105,7 @@ extension HomeAssistantSession {
         routeSelection: routeSelection
       )
       try Task.checkCancellation()
+      try validateRequestContext(expectedContext)
       if body == nil {
         try await completeRead(
           response,
@@ -150,7 +159,11 @@ extension HomeAssistantSession {
       queryItems: request.queryItems,
       body: request.body,
       canRefreshAfterUnauthorized: false,
-      routeSelection: request.routeSelection
+      routeSelection: request.routeSelection,
+      expectedContext: HomeAssistantRequestContext(
+        server: HomeAssistantServerIdentity(request.credentials),
+        sessionEpoch: request.sessionEpoch, operationEpoch: request.operationEpoch
+      )
     )
   }
 
@@ -207,23 +220,49 @@ extension HomeAssistantSession {
 
   func authenticatedGET(
     path: String,
-    queryItems: [URLQueryItem] = []
+    queryItems: [URLQueryItem] = [],
+    expectedContext: HomeAssistantRequestContext? = nil
   ) async throws -> Data {
+    try validateRequestContext(expectedContext)
     try await refreshIfNeeded(force: false)
     return try await performRequest(
       path: path,
       queryItems: queryItems,
       body: nil,
-      canRefreshAfterUnauthorized: true
+      canRefreshAfterUnauthorized: true,
+      expectedContext: expectedContext
     )
   }
 
-  func authenticatedPOST(path: String, body: Data) async throws -> Data {
+  func requestContext(for server: HomeAssistantServerIdentity?) throws
+    -> HomeAssistantRequestContext
+  {
+    guard !isDisconnecting, let credentials else { throw HomeAssistantAPIError.noCredentials }
+    guard pendingReplacementOperationEpoch == nil,
+      server == nil || server == HomeAssistantServerIdentity(credentials)
+    else { throw HomeAssistantAPIError.staleOperation }
+    return HomeAssistantRequestContext(
+      server: HomeAssistantServerIdentity(credentials), sessionEpoch: authenticationSessionEpoch,
+      operationEpoch: authenticationOperationEpoch)
+  }
+
+  private func validateRequestContext(_ expected: HomeAssistantRequestContext?) throws {
+    guard let expected else { return }
+    guard try requestContext(for: expected.server) == expected else {
+      throw HomeAssistantAPIError.staleOperation
+    }
+  }
+
+  func authenticatedPOST(
+    path: String, body: Data, expectedContext: HomeAssistantRequestContext? = nil
+  ) async throws -> Data {
+    try validateRequestContext(expectedContext)
     try await refreshIfNeeded(force: false)
     return try await performRequest(
       path: path,
       body: body,
-      canRefreshAfterUnauthorized: true
+      canRefreshAfterUnauthorized: true,
+      expectedContext: expectedContext
     )
   }
 
