@@ -255,35 +255,64 @@ extension HomeAssistantHomeEnergyCard {
       .foregroundStyle(primaryForeground)
     if let reading = presentation.supplementaryReading {
       let powerValue = Text(reading.value)
-        .font(.caption.weight(.semibold))
         .monospacedDigit()
         .foregroundStyle(readingColor(reading.color))
-      if dynamicTypeSize <= .large {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-          primaryValue
-            .lineLimit(1)
-            .minimumScaleFactor(0.75)
-          powerValue
-            .lineLimit(1)
-            .minimumScaleFactor(0.75)
-            .frame(maxWidth: .infinity, alignment: .trailing)
-        }
-      } else {
-        ViewThatFits(in: .horizontal) {
+      ViewThatFits(in: .horizontal) {
+        batteryValueRow(primaryValue, powerValue: powerValue, powerFont: .title3.weight(.semibold))
+        batteryValueRow(primaryValue, powerValue: powerValue, powerFont: .caption.weight(.semibold))
+        if dynamicTypeSize <= .large {
           HStack(alignment: .firstTextBaseline, spacing: 4) {
-            primaryValue.fixedSize(horizontal: true, vertical: false)
+            primaryValue
+              .lineLimit(1)
+              .minimumScaleFactor(0.75)
             powerValue
-              .fixedSize(horizontal: true, vertical: false)
+              .font(.caption.weight(.semibold))
+              .lineLimit(1)
+              .minimumScaleFactor(0.75)
               .frame(maxWidth: .infinity, alignment: .trailing)
           }
+        } else {
           VStack(alignment: .leading, spacing: 2) {
             primaryValue
-            powerValue.frame(maxWidth: .infinity, alignment: .trailing)
+            powerValue
+              .font(.title3.weight(.semibold))
+              .frame(maxWidth: .infinity, alignment: .trailing)
           }
         }
       }
     } else {
       primaryValue
+    }
+  }
+
+  fileprivate func batteryValueRow(
+    _ primaryValue: some View,
+    powerValue: some View,
+    powerFont: Font
+  ) -> some View {
+    ZStack(alignment: .leading) {
+      // Reserve a full percentage and two-digit signed rate so live readings keep a stable font.
+      HStack(alignment: .firstTextBaseline, spacing: 4) {
+        Text(HomeEnergyMetricPresentation.formattedBatteryPercentage(100))
+          .font(.title3.weight(.semibold))
+        ZStack {
+          Text(HomeEnergyMetricPresentation.formattedBatteryChargePower(88.8))
+          Text(HomeEnergyMetricPresentation.formattedBatteryChargePower(-88.8))
+        }
+        .font(powerFont)
+        .monospacedDigit()
+      }
+      .fixedSize(horizontal: true, vertical: false)
+      .hidden()
+      .accessibilityHidden(true)
+
+      HStack(alignment: .firstTextBaseline, spacing: 4) {
+        primaryValue.fixedSize(horizontal: true, vertical: false)
+        powerValue
+          .font(powerFont)
+          .fixedSize(horizontal: true, vertical: false)
+          .frame(maxWidth: .infinity, alignment: .trailing)
+      }
     }
   }
 

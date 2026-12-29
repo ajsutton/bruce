@@ -8,9 +8,10 @@ extension HomeEnergyMetricPresentation {
     locale: Locale = .current
   ) -> Self {
     let copy = HomeEnergyCopy(mode: mode)
+    let percentage = stateOfCharge.map { formattedBatteryPercentage($0, locale: locale) }
     return Self(
       title: stateOfCharge == nil ? copy.batteryUnavailable : copy.battery,
-      value: stateOfCharge == nil ? "—" : percentage(stateOfCharge, copy: copy, locale: locale),
+      value: percentage ?? "—",
       icon: batteryIcon(stateOfCharge),
       color: batteryColor(stateOfCharge),
       accessibilityLabel:
@@ -23,7 +24,7 @@ extension HomeEnergyMetricPresentation {
         hasStateOfCharge: stateOfCharge != nil,
         locale: locale
       ),
-      primaryAccessibilityValue: percentage(stateOfCharge, copy: copy, locale: locale)
+      primaryAccessibilityValue: percentage ?? copy.unavailable
     )
   }
 
@@ -42,11 +43,7 @@ extension HomeEnergyMetricPresentation {
         accessibilityValue: hasStateOfCharge ? copy.batteryPowerUnavailableAccessibility : nil
       )
     }
-    let value =
-      chargingPower.formatted(
-        .number.locale(locale).precision(.fractionLength(1)).sign(
-          strategy: .always(includingZero: false))
-      ) + " kW"
+    let value = formattedBatteryChargePower(chargingPower, locale: locale)
     let color: Color
     let direction: String
     switch chargingPower {
@@ -65,13 +62,21 @@ extension HomeEnergyMetricPresentation {
     )
   }
 
-  private static func percentage(
-    _ value: Double?,
-    copy: HomeEnergyCopy,
-    locale: Locale
+  static func formattedBatteryChargePower(
+    _ chargingPower: Double,
+    locale: Locale = .current
   ) -> String {
-    guard let value else { return copy.unavailable }
-    return value.formatted(
+    chargingPower.formatted(
+      .number.locale(locale).precision(.fractionLength(1)).sign(
+        strategy: .always(includingZero: false))
+    ) + " kW"
+  }
+
+  static func formattedBatteryPercentage(
+    _ value: Double,
+    locale: Locale = .current
+  ) -> String {
+    value.formatted(
       .percent
         .locale(locale)
         .scale(1)
