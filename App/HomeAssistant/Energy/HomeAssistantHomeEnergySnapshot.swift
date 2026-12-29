@@ -119,6 +119,8 @@ struct HomeAssistantHomeEnergySnapshot: Equatable, Sendable {
       == Self.quantize(other.pvPowerKilowatts, scale: 10)
       && Self.batteryPresentation(batteryStateOfCharge)
         == Self.batteryPresentation(other.batteryStateOfCharge)
+      && Self.batteryChargePowerForDisplay(batteryPowerKilowatts)
+        == Self.batteryChargePowerForDisplay(other.batteryPowerKilowatts)
       && Self.quantize(homeConsumptionKilowatts, scale: 10)
         == Self.quantize(other.homeConsumptionKilowatts, scale: 10)
       && Self.gridPresentation(gridPowerKilowatts)
@@ -162,6 +164,12 @@ struct HomeAssistantHomeEnergySnapshot: Equatable, Sendable {
 
   private static func quantize(_ value: Double?, scale: Double) -> Double? {
     value.map { ($0 * scale).rounded(.toNearestOrEven) / scale }
+  }
+
+  /// The battery card presents charging as positive, reversing the flow chart's sign convention.
+  static func batteryChargePowerForDisplay(_ kilowatts: Double?) -> Double? {
+    guard let rounded = quantize(kilowatts, scale: 10) else { return nil }
+    return rounded == 0 ? 0 : -rounded
   }
 
   private static func pricePresentation(_ value: Double?) -> String? {

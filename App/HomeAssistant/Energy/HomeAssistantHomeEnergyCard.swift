@@ -107,7 +107,11 @@ struct HomeAssistantHomeEnergyCard: View {
       .pv(kilowatts: store.snapshot.pvPowerKilowatts, mode: mode)
     )
     metric(
-      .battery(stateOfCharge: store.snapshot.batteryStateOfCharge, mode: mode)
+      .battery(
+        stateOfCharge: store.snapshot.batteryStateOfCharge,
+        powerKilowatts: store.snapshot.batteryPowerKilowatts,
+        mode: mode
+      )
     )
     metric(
       .consumption(kilowatts: store.snapshot.homeConsumptionKilowatts, mode: mode)
@@ -148,7 +152,7 @@ struct HomeAssistantHomeEnergyCard: View {
   private func metric(
     _ presentation: HomeEnergyMetricPresentation
   ) -> some View {
-    HStack(spacing: 12) {
+    HStack(spacing: presentation.supplementaryReading == nil ? 12 : 8) {
       Image(systemName: presentation.icon)
         .font(.title3)
         .foregroundStyle(metricColor(presentation.color))
@@ -159,9 +163,7 @@ struct HomeAssistantHomeEnergyCard: View {
         Text(presentation.title)
           .font(.caption)
           .foregroundStyle(secondaryForeground)
-        Text(presentation.value)
-          .font(.title3.weight(.semibold))
-          .foregroundStyle(primaryForeground)
+        metricValue(presentation)
         if let statusText = presentation.statusText {
           Text(statusText)
             .font(.caption2.weight(.medium))
@@ -182,6 +184,7 @@ struct HomeAssistantHomeEnergyCard: View {
   private func accessibilityValue(
     for presentation: HomeEnergyMetricPresentation
   ) -> String {
+    let value = presentation.accessibilityValue
     if presentation.isUpdating {
       return presentation.value == copy.updating
         ? copy.updating
@@ -193,18 +196,18 @@ struct HomeAssistantHomeEnergyCard: View {
         : copy.rollingTotalsUpdateFailed(lastKnown: presentation.value)
     }
     if store.showsProgress || store.isRefreshing {
-      return presentation.value == copy.unavailable
+      return value == copy.unavailable
         ? "\(copy.updating). \(copy.unavailable)"
-        : copy.updating(lastKnown: presentation.value)
+        : copy.updating(lastKnown: value)
     }
     if store.isLive {
-      return presentation.value
+      return value
     }
-    if presentation.value == copy.unavailable {
+    if value == copy.unavailable {
       return copy.unavailable
     }
     return store.snapshot.hasReadings
-      ? copy.lastKnown(presentation.value)
+      ? copy.lastKnown(value)
       : copy.unavailable
   }
 
@@ -241,5 +244,65 @@ struct HomeAssistantHomeEnergyCard: View {
     return colorScheme == .dark
       ? Color.white.opacity(0.08)
       : mode.foregroundColor.opacity(0.08)
+  }
+}
+
+extension HomeAssistantHomeEnergyCard {
+  @ViewBuilder
+  fileprivate func metricValue(_ presentation: HomeEnergyMetricPresentation) -> some View {
+    let primaryValue = Text(presentation.value)
+      .font(.title3.weight(.semibold))
+      .foregroundStyle(primaryForeground)
+    if let reading = presentation.supplementaryReading {
+      let powerValue = Text(reading.value)
+        .font(.caption.weight(.semibold))
+        .monospacedDigit()
+        .foregroundStyle(readingColor(reading.color))
+      if dynamicTypeSize <= .large {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+          primaryValue
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+          powerValue
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+      } else {
+        ViewThatFits(in: .horizontal) {
+          HStack(alignment: .firstTextBaseline, spacing: 4) {
+            primaryValue.fixedSize(horizontal: true, vertical: false)
+            powerValue
+              .fixedSize(horizontal: true, vertical: false)
+              .frame(maxWidth: .infinity, alignment: .trailing)
+          }
+          VStack(alignment: .leading, spacing: 2) {
+            primaryValue
+            powerValue.frame(maxWidth: .infinity, alignment: .trailing)
+          }
+        }
+      }
+    } else {
+      primaryValue
+    }
+  }
+
+  fileprivate func readingColor(_ color: Color) -> AnyShapeStyle {
+    guard store.isLive || store.isRefreshing else { return secondaryForeground }
+    let darkSurface = colorScheme == .dark || mode.isFullBruce
+    switch color {
+    case .green:
+      return AnyShapeStyle(
+        darkSurface
+          ? Color(red: 0.46, green: 0.90, blue: 0.54)
+          : Color(red: 0.08, green: 0.42, blue: 0.18))
+    case .red:
+      return AnyShapeStyle(
+        darkSurface
+          ? Color(red: 1, green: 0.65, blue: 0.65)
+          : Color(red: 0.70, green: 0.12, blue: 0.10))
+    default:
+      return secondaryForeground
+    }
   }
 }

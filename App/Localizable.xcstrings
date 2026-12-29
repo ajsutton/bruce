@@ -5835,6 +5835,38 @@
         }
       }
     },
+    "homeEnergy.batteryChargingAccessibility" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charging"
+          }
+        },
+        "en-AU" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Juice going into the battery"
+          }
+        }
+      }
+    },
+    "homeEnergy.batteryDischargingAccessibility" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discharging"
+          }
+        },
+        "en-AU" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Juice coming out of the battery"
+          }
+        }
+      }
+    },
     "homeEnergy.batteryHistory" : {
       "localizations" : {
         "en" : {
@@ -5963,6 +5995,38 @@
         }
       }
     },
+    "homeEnergy.batteryIdleAccessibility" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Battery idle"
+          }
+        },
+        "en-AU" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Battery’s having a breather"
+          }
+        }
+      }
+    },
+    "homeEnergy.batteryPowerUnavailableAccessibility" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Battery power unavailable"
+          }
+        },
+        "en-AU" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Battery power reading’s gone walkabout"
+          }
+        }
+      }
+    },
     "homeEnergy.batteryUnavailable" : {
       "localizations" : {
         "en" : {
@@ -5984,7 +6048,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Home battery unavailable"
+            "value" : "Home battery level unavailable"
           }
         },
         "en-AU" : {

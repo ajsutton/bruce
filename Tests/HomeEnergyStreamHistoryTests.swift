@@ -206,7 +206,8 @@ final class HomeEnergyStreamHistoryTests: XCTestCase {
     )
   }
 
-  private func states(charge: Double) throws -> [HomeAssistantState] {
+  private func states(charge: Double, power: String = "unavailable") throws -> [HomeAssistantState]
+  {
     try JSONDecoder().decode(
       [HomeAssistantState].self,
       from: Data(
@@ -214,6 +215,10 @@ final class HomeEnergyStreamHistoryTests: XCTestCase {
         [{
           "entity_id":"\(HomeAssistantHomeEnergySnapshot.batteryStateOfChargeEntityID)",
           "state":"\(charge)",
+          "attributes":{}
+        },{
+          "entity_id":"\(HomeAssistantHomeEnergySnapshot.batteryPowerEntityID)",
+          "state":"\(power)",
           "attributes":{}
         }]
         """.utf8
@@ -245,6 +250,46 @@ final class HomeEnergyStreamHistoryTests: XCTestCase {
       accessTokenExpiresAt: Date(timeIntervalSince1970: 30_000),
       clientID: HomeAssistantOAuthConfiguration.release.clientID
     )
+  }
+}
+
+extension HomeEnergyStreamHistoryTests {
+  func testLiveBatteryPowerUpdatesWithUnchangedChargeLevel() async throws {
+    let source = ControlledStateSource()
+    let loader = HomeAssistantHomeEnergyStream(
+      states: HomeAssistantStateHub(source: source),
+      loader: InitialBatteryHistoryLoader(history: history(endingAt: Date()))
+    )
+    let store = HomeAssistantHomeEnergyStore(loader: loader)
+    let synchronization = Task {
+      await store.synchronize(with: .ready(credentials()))
+    }
+    defer { synchronization.cancel() }
+    await fulfillment(of: [source.started], timeout: 1)
+
+    for (state, expected) in [("1.5", "+1.5 kW"), ("-1.5", "-1.5 kW"), ("unavailable", "—")] {
+      let updated = expectation(description: "Battery power displays \(expected)")
+      let subscription = store.$snapshot
+        .filter { snapshot in
+          snapshot.batteryStateOfCharge == 8
+            && snapshot.batteryPowerKilowatts == Double(state).map { -$0 }
+        }
+        .prefix(1)
+        .sink { _ in updated.fulfill() }
+      source.yield(.live(try states(charge: 8, power: state)))
+      await fulfillment(of: [updated], timeout: 1)
+      let presentation = HomeEnergyMetricPresentation.battery(
+        stateOfCharge: store.snapshot.batteryStateOfCharge,
+        powerKilowatts: store.snapshot.batteryPowerKilowatts,
+        mode: .standard,
+        locale: Locale(identifier: "en_AU")
+      )
+      XCTAssertEqual(presentation.value, "8%")
+      XCTAssertEqual(presentation.supplementaryReading?.value, expected)
+      withExtendedLifetime(subscription) {}
+    }
+    synchronization.cancel()
+    await synchronization.value
   }
 }
 

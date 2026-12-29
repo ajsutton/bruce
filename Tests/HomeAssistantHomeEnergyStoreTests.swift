@@ -93,6 +93,18 @@ final class HomeAssistantHomeEnergyStoreTests: XCTestCase {
     )
   }
 
+  func testSnapshotPresentationEquivalencePublishesVisibleBatteryPowerChangesOnly() {
+    let snapshot = presentationSnapshot(batteryPower: -1.51)
+    XCTAssertTrue(snapshot.hasSamePresentation(as: presentationSnapshot(batteryPower: -1.54)))
+    XCTAssertFalse(snapshot.hasSamePresentation(as: presentationSnapshot(batteryPower: -1.56)))
+    XCTAssertFalse(snapshot.hasSamePresentation(as: presentationSnapshot(batteryPower: 1.51)))
+    XCTAssertFalse(snapshot.hasSamePresentation(as: presentationSnapshot(batteryPower: nil)))
+    XCTAssertTrue(
+      presentationSnapshot(batteryPower: -0.04)
+        .hasSamePresentation(as: presentationSnapshot(batteryPower: 0.04))
+    )
+  }
+
   func testSnapshotPresentationEquivalencePublishesVisibleCurrencyChangesOnly() {
     let snapshot = presentationSnapshot(
       importCostLast24Hours: 0.201,
@@ -254,6 +266,7 @@ final class HomeAssistantHomeEnergyStoreTests: XCTestCase {
   private func presentationSnapshot(
     solarPower: Double = 8.45,
     battery: Double = 48.5,
+    batteryPower: Double? = nil,
     consumption: Double = 3.25,
     grid: Double = -2.25,
     generalPrice: Double = 0.340_5,
@@ -264,6 +277,7 @@ final class HomeAssistantHomeEnergyStoreTests: XCTestCase {
     HomeAssistantHomeEnergySnapshot(
       pvPowerKilowatts: solarPower,
       batteryStateOfCharge: battery,
+      batteryPowerKilowatts: batteryPower,
       homeConsumptionKilowatts: consumption,
       gridPowerKilowatts: grid,
       generalPriceDollarsPerKilowattHour: generalPrice,

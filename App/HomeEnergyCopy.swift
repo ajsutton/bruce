@@ -72,6 +72,10 @@ struct HomeEnergyCopy {
   }
   var batteryAccessibility: String { text(.batteryAccessibility) }
   var batteryUnavailableAccessibility: String { text(.batteryUnavailableAccessibility) }
+  var batteryChargingAccessibility: String { text(.batteryChargingAccessibility) }
+  var batteryDischargingAccessibility: String { text(.batteryDischargingAccessibility) }
+  var batteryIdleAccessibility: String { text(.batteryIdleAccessibility) }
+  var batteryPowerUnavailableAccessibility: String { text(.batteryPowerUnavailableAccessibility) }
   var usageAccessibility: String { text(.usageAccessibility) }
   var usageUnavailableAccessibility: String { text(.usageUnavailableAccessibility) }
   var gridAccessibility: String { text(.gridAccessibility) }
@@ -139,6 +143,8 @@ extension HomeEnergyCopy {
     case priceHistoryTimeAxis, priceHistoryPriceAxis, priceHistorySeries
     case pvGenerationAccessibility, pvGenerationUnavailableAccessibility
     case batteryAccessibility, batteryUnavailableAccessibility
+    case batteryChargingAccessibility, batteryDischargingAccessibility
+    case batteryIdleAccessibility, batteryPowerUnavailableAccessibility
     case usageAccessibility, usageUnavailableAccessibility
     case gridAccessibility, gridExportAccessibility, gridImportAccessibility
     case gridIdleAccessibility
@@ -260,6 +266,14 @@ extension HomeEnergyCopy {
         .localized("homeEnergy.batteryAccessibility")
       case .batteryUnavailableAccessibility:
         .localized("homeEnergy.batteryUnavailableAccessibility")
+      case .batteryChargingAccessibility:
+        .localized("homeEnergy.batteryChargingAccessibility")
+      case .batteryDischargingAccessibility:
+        .localized("homeEnergy.batteryDischargingAccessibility")
+      case .batteryIdleAccessibility:
+        .localized("homeEnergy.batteryIdleAccessibility")
+      case .batteryPowerUnavailableAccessibility:
+        .localized("homeEnergy.batteryPowerUnavailableAccessibility")
       case .usageAccessibility:
         .localized("homeEnergy.usageAccessibility")
       case .usageUnavailableAccessibility:

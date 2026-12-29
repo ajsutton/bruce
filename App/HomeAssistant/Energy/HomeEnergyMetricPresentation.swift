@@ -1,6 +1,12 @@
 import SwiftUI
 
 struct HomeEnergyMetricPresentation {
+  struct SupplementaryReading {
+    let value: String
+    let color: Color
+    let accessibilityValue: String?
+  }
+
   let title: String
   let value: String
   let icon: String
@@ -9,6 +15,8 @@ struct HomeEnergyMetricPresentation {
   let statusText: String?
   let isUpdating: Bool
   let updateFailed: Bool
+  let supplementaryReading: SupplementaryReading?
+  let accessibilityValue: String
 
   init(
     title: String,
@@ -18,7 +26,9 @@ struct HomeEnergyMetricPresentation {
     accessibilityLabel: String,
     statusText: String? = nil,
     isUpdating: Bool = false,
-    updateFailed: Bool = false
+    updateFailed: Bool = false,
+    supplementaryReading: SupplementaryReading? = nil,
+    primaryAccessibilityValue: String? = nil
   ) {
     self.title = title
     self.value = value
@@ -28,6 +38,13 @@ struct HomeEnergyMetricPresentation {
     self.statusText = statusText
     self.isUpdating = isUpdating
     self.updateFailed = updateFailed
+    self.supplementaryReading = supplementaryReading
+    let primaryValue = primaryAccessibilityValue ?? value
+    if let supplementaryValue = supplementaryReading?.accessibilityValue {
+      accessibilityValue = "\(primaryValue), \(supplementaryValue)"
+    } else {
+      accessibilityValue = primaryValue
+    }
   }
 
   static func pv(
@@ -45,24 +62,6 @@ struct HomeEnergyMetricPresentation {
         kilowatts == nil
         ? copy.pvGenerationUnavailableAccessibility
         : copy.pvGenerationAccessibility
-    )
-  }
-
-  static func battery(
-    stateOfCharge: Double?,
-    mode: BruceMode,
-    locale: Locale = .current
-  ) -> Self {
-    let copy = HomeEnergyCopy(mode: mode)
-    return Self(
-      title: stateOfCharge == nil ? copy.batteryUnavailable : copy.battery,
-      value: percentage(stateOfCharge, copy: copy, locale: locale),
-      icon: batteryIcon(stateOfCharge),
-      color: batteryColor(stateOfCharge),
-      accessibilityLabel:
-        stateOfCharge == nil
-        ? copy.batteryUnavailableAccessibility
-        : copy.batteryAccessibility
     )
   }
 
@@ -187,20 +186,6 @@ struct HomeEnergyMetricPresentation {
       "\(kilowatts.formatted(.number.locale(locale).precision(.fractionLength(1)))) kW"
   }
 
-  private static func percentage(
-    _ value: Double?,
-    copy: HomeEnergyCopy,
-    locale: Locale
-  ) -> String {
-    guard let value else { return copy.unavailable }
-    return value.formatted(
-      .percent
-        .locale(locale)
-        .scale(1)
-        .precision(.fractionLength(0))
-    )
-  }
-
   private static func price(
     _ dollarsPerKilowattHour: Double?,
     copy: HomeEnergyCopy,
@@ -215,28 +200,4 @@ struct HomeEnergyMetricPresentation {
     return "\(cents)¢/kWh"
   }
 
-  private static func batteryIcon(_ value: Double?) -> String {
-    guard let value else { return "battery.0percent" }
-    switch value {
-    case 75...:
-      return "battery.100percent"
-    case 50...:
-      return "battery.75percent"
-    case 25...:
-      return "battery.50percent"
-    default:
-      return "battery.25percent"
-    }
-  }
-
-  private static func batteryColor(_ value: Double?) -> Color {
-    guard let value else { return .secondary }
-    if value < 20 {
-      return .red
-    }
-    if value < 50 {
-      return .orange
-    }
-    return .green
-  }
 }

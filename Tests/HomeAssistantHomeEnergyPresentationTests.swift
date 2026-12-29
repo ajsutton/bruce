@@ -36,6 +36,7 @@ final class HomeAssistantHomeEnergyPresentationTests: XCTestCase {
     XCTAssertEqual(
       HomeEnergyMetricPresentation.battery(
         stateOfCharge: 38,
+        powerKilowatts: nil,
         mode: .full,
         locale: locale
       ).title,
