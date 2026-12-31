@@ -61,13 +61,15 @@ struct HomeAssistantState: Decodable, Equatable, Sendable {
   ) -> HomeAssistantTemperatureReading? {
     guard entityID.hasPrefix("climate."),
       attributes.currentTemperature?.isFinite == true || metadata?.kind == .zone
+        || metadata?.kind == .airConditioner
     else {
       return nil
     }
     return HomeAssistantTemperatureReading(
       id: entityID,
       name: attributes.friendlyName ?? fallbackName,
-      value: attributes.currentTemperature.flatMap { $0.isFinite ? $0 : nil },
+      value: metadata?.kind == .airConditioner && !isAvailable
+        ? nil : attributes.currentTemperature.flatMap { $0.isFinite ? $0 : nil },
       targetValue: metadata?.kind == .zone && attributes.currentTemperature == nil
         ? nil : finiteTargetTemperature,
       unit: unit,

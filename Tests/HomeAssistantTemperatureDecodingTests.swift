@@ -80,6 +80,34 @@ final class HomeAssistantTemperatureDecodingTests: XCTestCase {
     )
 
     XCTAssertEqual(temperatures.first?.kind, .airConditioner)
+    XCTAssertEqual(temperatures.first?.value, 27.5)
+    XCTAssertEqual(temperatures.first?.targetValue, 24)
+  }
+
+  func testAirConditionerRemainsVisibleWhenControlTemperatureIsMissing() throws {
+    let temperatures = try HomeAssistantAPIClient.temperatures(
+      from: temperatureData(
+        state: "cool", attributes: #""current_temperature": null, "temperature": 24"#),
+      unit: "°C",
+      climateMetadata: ["climate.upstairs_air_conditioner": .init(icon: nil, kind: .airConditioner)]
+    )
+
+    let airConditioner = try XCTUnwrap(temperatures.first)
+    XCTAssertEqual(airConditioner.kind, .airConditioner)
+    XCTAssertNil(airConditioner.value)
+    XCTAssertEqual(airConditioner.targetValue, 24)
+  }
+
+  func testUnavailableAirConditionerDoesNotPresentRetainedControlTemperature() throws {
+    let temperatures = try HomeAssistantAPIClient.temperatures(
+      from: temperatureData(state: "unavailable", attributes: #""current_temperature": 27.5"#),
+      unit: "°C",
+      climateMetadata: ["climate.upstairs_air_conditioner": .init(icon: nil, kind: .airConditioner)]
+    )
+
+    let airConditioner = try XCTUnwrap(temperatures.first)
+    XCTAssertEqual(airConditioner.powerState, .unavailable)
+    XCTAssertNil(airConditioner.value)
   }
 
   func testTemperatureLoadingAllowsMissingTarget() throws {

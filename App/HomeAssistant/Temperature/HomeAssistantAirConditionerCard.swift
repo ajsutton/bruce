@@ -7,7 +7,6 @@ struct HomeAssistantAirConditionerCard: View {
   @State private var isShowingModePicker = false
 
   let reading: HomeAssistantTemperatureReading
-  let averageValue: Double?
   let mode: BruceMode
   let selectedClimateMode: HomeAssistantTemperatureReading.ClimateMode?
   let showsName: Bool
@@ -25,7 +24,6 @@ struct HomeAssistantAirConditionerCard: View {
 
   init(
     reading: HomeAssistantTemperatureReading,
-    averageValue: Double?,
     mode: BruceMode,
     selectedClimateMode: HomeAssistantTemperatureReading.ClimateMode? = nil,
     showsName: Bool = false,
@@ -42,7 +40,6 @@ struct HomeAssistantAirConditionerCard: View {
     applyClimatePreset: @escaping (HomeAssistantClimatePreset) -> Void = { _ in }
   ) {
     self.reading = reading
-    self.averageValue = averageValue
     self.mode = mode
     self.selectedClimateMode = reading.preferredClimateMode(remembered: selectedClimateMode)
     self.showsName = showsName
@@ -148,8 +145,8 @@ struct HomeAssistantAirConditionerCard: View {
       cardDivider
 
       temperature(
-        label: averageLabel,
-        value: averageValue,
+        label: copy.current,
+        value: reading.value,
         foreground: style.primaryForeground,
         isCondensed: density == .condensed
       )
@@ -183,8 +180,8 @@ struct HomeAssistantAirConditionerCard: View {
       status(isCondensed: false)
       cardDivider
       temperature(
-        label: averageLabel,
-        value: averageValue,
+        label: copy.current,
+        value: reading.value,
         foreground: style.primaryForeground,
         isCondensed: false
       )
@@ -368,10 +365,6 @@ extension HomeAssistantAirConditionerCard {
 
   fileprivate func modeFont(isCondensed: Bool) -> Font {
     isCondensed ? .subheadline.weight(.semibold) : .title2.weight(.semibold)
-  }
-
-  fileprivate var averageLabel: String {
-    showsName ? copy.houseAverage : copy.average
   }
 
   fileprivate var targetColumnTrailingClearance: CGFloat {

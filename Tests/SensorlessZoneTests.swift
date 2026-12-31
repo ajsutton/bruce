@@ -21,20 +21,6 @@ final class SensorlessZoneTests: XCTestCase {
     XCTAssertEqual(
       HomeAssistantTemperatureSummary(readings: readings).climatePresets.first?.zoneEntityIDs,
       ["climate.kitchen"])
-    XCTAssertNil(HomeAssistantTemperatureSummary(readings: readings).averageRoomTemperature)
-  }
-
-  func testSensorlessZoneDoesNotChangeAverageOfMeasuredRooms() throws {
-    let kitchen = try XCTUnwrap(
-      HomeAssistantAPIClient.temperatures(
-        from: kitchenStates, unit: "°C", climateMetadata: kitchenMetadata
-      ).first)
-    let lounge = HomeAssistantTemperatureReading(
-      id: "climate.lounge", name: "Lounge", value: 22, targetValue: 24,
-      unit: "°C", powerState: .poweredOn, kind: .zone
-    )
-    XCTAssertEqual(
-      HomeAssistantTemperatureSummary(readings: [kitchen, lounge]).averageRoomTemperature, 22)
   }
 
   func testTemperatureControlledZonesDoNotExposeManualDamperControl() throws {

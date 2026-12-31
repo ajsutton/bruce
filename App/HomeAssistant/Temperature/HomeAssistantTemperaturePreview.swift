@@ -26,7 +26,6 @@ import SwiftUI
 #Preview("Bruce AC") {
   HomeAssistantAirConditionerCard(
     reading: HomeAssistantTemperaturePreview.airConditioner,
-    averageValue: 22.8,
     mode: .standard,
     showsControls: true,
     isControlEnabled: true
@@ -37,7 +36,6 @@ import SwiftUI
 #Preview("Full Bruce AC") {
   HomeAssistantAirConditionerCard(
     reading: HomeAssistantTemperaturePreview.airConditioner,
-    averageValue: 22.8,
     mode: .full,
     showsControls: true,
     isControlEnabled: true
@@ -52,14 +50,14 @@ import SwiftUI
       reading: HomeAssistantTemperaturePreview.airConditioner.replacingClimateState(
         powerState: .off, operatingMode: .off
       ),
-      averageValue: 23.3, mode: .standard, selectedClimateMode: .heating,
+      mode: .standard, selectedClimateMode: .heating,
       showsControls: true, isControlEnabled: true
     )
     HomeAssistantAirConditionerCard(
       reading: HomeAssistantTemperaturePreview.airConditioner.replacingClimateState(
         powerState: .poweredOn, operatingMode: .heating
       ),
-      averageValue: 23.3, mode: .standard,
+      mode: .standard,
       showsControls: true, isControlEnabled: true
     )
   }
@@ -74,7 +72,6 @@ import SwiftUI
   )
   HomeAssistantAirConditionerCard(
     reading: HomeAssistantTemperaturePreview.airConditioner,
-    averageValue: summary.averageRoomTemperature,
     mode: .standard,
     showsControls: true,
     isControlEnabled: true,
@@ -92,7 +89,6 @@ import SwiftUI
   )
   HomeAssistantAirConditionerCard(
     reading: HomeAssistantTemperaturePreview.airConditioner,
-    averageValue: summary.averageRoomTemperature,
     mode: .standard,
     showsControls: true,
     isControlEnabled: true,
@@ -108,7 +104,6 @@ import SwiftUI
   VStack(spacing: 14) {
     HomeAssistantAirConditionerCard(
       reading: HomeAssistantTemperaturePreview.airConditioner,
-      averageValue: 22.8,
       mode: .standard,
       showsControls: true,
       isControlEnabled: true,

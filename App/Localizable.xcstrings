@@ -7588,22 +7588,6 @@
         }
       }
     },
-    "temperature.average" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Average"
-          }
-        },
-        "en-AU" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Average, Roughly"
-          }
-        }
-      }
-    },
     "temperature.checkingConnection" : {
       "localizations" : {
         "en" : {
@@ -7857,22 +7841,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Heating air-con mode — bringing the heat"
-          }
-        }
-      }
-    },
-    "temperature.houseAverage" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "House avg."
-          }
-        },
-        "en-AU" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "House Average"
           }
         }
       }

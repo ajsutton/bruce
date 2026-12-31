@@ -23,14 +23,10 @@ extension HomeAssistantAirConditionerCard: Equatable {
     lhs: HomeAssistantAirConditionerCard,
     rhs: HomeAssistantAirConditionerCard
   ) -> Bool {
-    HomeAssistantTemperaturePresentation.airConditionerReadingIsEquivalent(
+    HomeAssistantTemperaturePresentation.readingIsEquivalent(
       lhs.reading,
       rhs.reading
     )
-      && HomeAssistantTemperaturePresentation.temperaturesAreEquivalent(
-        lhs.averageValue,
-        rhs.averageValue
-      )
       && lhs.mode == rhs.mode
       && lhs.showsName == rhs.showsName
       && lhs.selectedClimateMode == rhs.selectedClimateMode

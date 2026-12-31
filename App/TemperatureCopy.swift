@@ -33,8 +33,6 @@ struct TemperatureCopy {
   }
   var current: String { text(.current) }
   var target: String { text(.target) }
-  var average: String { text(.average) }
-  var houseAverage: String { text(.houseAverage) }
   var mode: String { text(.mode) }
   var powerOn: String { text(.powerOn) }
   var powerOff: String { text(.powerOff) }
@@ -150,7 +148,7 @@ extension TemperatureCopy {
     case noCurrentTemperatures, noCurrentTemperaturesDescription, manage, tryAgain
     case removingConnection, live, lastChecked, checkingConnection, updating, lastKnown
     case lastKnownUpdating
-    case updatingTemperatures, current, target, average, houseAverage, mode
+    case updatingTemperatures, current, target, mode
     case powerOn, powerOff, unavailable, inProgress, automatic, cooling, drying, fanOnly, heating
     case automaticAccessibility, coolingAccessibility, dryingAccessibility
     case fanOnlyAccessibility, heatingAccessibility, powerOnAccessibility
@@ -188,8 +186,6 @@ extension TemperatureCopy {
         .localized("temperature.updatingTemperatures")
       case .current: .localized("temperature.current")
       case .target: .localized("temperature.target")
-      case .average: .localized("temperature.average")
-      case .houseAverage: .localized("temperature.houseAverage")
       case .mode: .localized("temperature.mode")
       case .powerOn: .localized("temperature.powerOn")
       case .powerOff: .localized("temperature.powerOff")

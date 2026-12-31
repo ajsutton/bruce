@@ -32,7 +32,7 @@ final class TemperaturePresentationTests: XCTestCase {
     )
   }
 
-  func testUndisplayedAirConditionerTemperatureDoesNotChangePresentation() {
+  func testControlTemperatureChangeUpdatesPresentationWhenRoomTemperaturesAreUnchanged() {
     let current = [
       reading(id: "air-conditioner", value: 21, kind: .airConditioner),
       reading(id: "room", value: 22.4),
@@ -42,7 +42,7 @@ final class TemperaturePresentationTests: XCTestCase {
       reading(id: "room", value: 22.4),
     ]
 
-    XCTAssertTrue(
+    XCTAssertFalse(
       HomeAssistantTemperaturePresentation.matches(current, candidate)
     )
   }
@@ -65,27 +65,34 @@ final class TemperaturePresentationTests: XCTestCase {
     XCTAssertNotEqual(current, changedPresentation)
   }
 
-  func testAirConditionerCardEqualityIgnoresUndisplayedTemperature() {
+  func testAirConditionerCardEqualityTracksDisplayedControlTemperature() {
     let current = HomeAssistantAirConditionerCard(
       reading: reading(
         id: "air-conditioner",
-        value: 21,
+        value: 22.41,
         kind: .airConditioner
       ),
-      averageValue: 22.4,
       mode: .standard
     )
-    let candidate = HomeAssistantAirConditionerCard(
+    let samePresentation = HomeAssistantAirConditionerCard(
       reading: reading(
         id: "air-conditioner",
-        value: 28,
+        value: 22.44,
         kind: .airConditioner
       ),
-      averageValue: 22.4,
+      mode: .standard
+    )
+    let changedPresentation = HomeAssistantAirConditionerCard(
+      reading: reading(
+        id: "air-conditioner",
+        value: 22.46,
+        kind: .airConditioner
+      ),
       mode: .standard
     )
 
-    XCTAssertEqual(current, candidate)
+    XCTAssertEqual(current, samePresentation)
+    XCTAssertNotEqual(current, changedPresentation)
   }
 
   func testCurrentPartialTemperatureCardUsesUpdatingAccessibilityValue() {

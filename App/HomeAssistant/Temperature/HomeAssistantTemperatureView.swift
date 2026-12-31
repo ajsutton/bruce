@@ -121,7 +121,6 @@ struct HomeAssistantTemperatureView: View {
       ForEach(summary.airConditioners) { reading in
         HomeAssistantAirConditionerCard(
           reading: reading,
-          averageValue: summary.averageRoomTemperature,
           mode: mode,
           selectedClimateMode: store.selectedClimateMode(for: reading),
           showsName: summary.airConditioners.count > 1,

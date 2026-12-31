@@ -9,20 +9,13 @@ enum HomeAssistantTemperaturePresentation {
     let currentSummary = HomeAssistantTemperatureSummary(readings: current)
     let candidateSummary = HomeAssistantTemperatureSummary(readings: candidate)
     guard
-      temperaturesAreEquivalent(
-        currentSummary.averageRoomTemperature,
-        candidateSummary.averageRoomTemperature
-      ),
       currentSummary.targetValueFractionLength
         == candidateSummary.targetValueFractionLength
     else {
       return false
     }
     return zip(current, candidate).allSatisfy {
-      if $0.kind == .airConditioner {
-        return airConditionerReadingIsEquivalent($0, $1)
-      }
-      return readingIsEquivalent($0, $1)
+      readingIsEquivalent($0, $1)
     }
   }
 
@@ -34,14 +27,7 @@ enum HomeAssistantTemperaturePresentation {
       && temperaturesAreEquivalent(current.value, candidate.value)
   }
 
-  static func airConditionerReadingIsEquivalent(
-    _ current: HomeAssistantTemperatureReading,
-    _ candidate: HomeAssistantTemperatureReading
-  ) -> Bool {
-    sharedReadingPresentationIsEquivalent(current, candidate)
-  }
-
-  static func temperaturesAreEquivalent(
+  private static func temperaturesAreEquivalent(
     _ current: Double?,
     _ candidate: Double?
   ) -> Bool {

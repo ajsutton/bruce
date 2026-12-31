@@ -41,40 +41,6 @@ final class HomeAssistantTemperatureSummaryTests: XCTestCase {
     XCTAssertEqual(summary.selectedClimatePresetID, .label("shared"))
   }
 
-  func testAverageUsesAvailableRoomsRatherThanAirConditionerTemperature() {
-    let summary = HomeAssistantTemperatureSummary(
-      readings: [
-        reading(id: "climate.ac_0", value: 30, kind: .airConditioner),
-        reading(id: "climate.dining", value: 20, kind: .zone),
-        reading(id: "climate.bedroom", value: 24, kind: .zone, powerState: .off),
-        reading(
-          id: "climate.study",
-          value: 50,
-          kind: .zone,
-          powerState: .unavailable
-        ),
-      ]
-    )
-
-    XCTAssertEqual(summary.averageRoomTemperature, 22)
-  }
-
-  func testAverageIsUnavailableWithoutAvailableRooms() {
-    let summary = HomeAssistantTemperatureSummary(
-      readings: [
-        reading(id: "climate.ac_0", value: 30, kind: .airConditioner),
-        reading(
-          id: "climate.study",
-          value: 50,
-          kind: .zone,
-          powerState: .unavailable
-        ),
-      ]
-    )
-
-    XCTAssertNil(summary.averageRoomTemperature)
-  }
-
   func testTargetsUseTheMostPreciseAdvertisedStep() {
     let summary = HomeAssistantTemperatureSummary(
       readings: [
@@ -117,8 +83,7 @@ final class HomeAssistantTemperatureSummaryTests: XCTestCase {
     value: Double,
     targetValue: Double? = nil,
     targetValueStep: Double? = nil,
-    kind: HomeAssistantTemperatureReading.Kind,
-    powerState: HomeAssistantTemperatureReading.PowerState = .poweredOn
+    kind: HomeAssistantTemperatureReading.Kind
   ) -> HomeAssistantTemperatureReading {
     HomeAssistantTemperatureReading(
       id: id,
@@ -126,7 +91,7 @@ final class HomeAssistantTemperatureSummaryTests: XCTestCase {
       value: value,
       targetValue: targetValue,
       unit: "°C",
-      powerState: powerState,
+      powerState: .poweredOn,
       kind: kind,
       targetValueStep: targetValueStep
     )
