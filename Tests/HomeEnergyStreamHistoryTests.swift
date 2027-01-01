@@ -293,6 +293,52 @@ extension HomeEnergyStreamHistoryTests {
   }
 }
 
+extension HomeEnergyStreamHistoryTests {
+  func testLiveGridExportStatusUpdatesWithUnchangedGridPower() async throws {
+    let source = ControlledStateSource()
+    let loader = HomeAssistantHomeEnergyStream(
+      states: HomeAssistantStateHub(source: source),
+      loader: InitialBatteryHistoryLoader(history: history(endingAt: Date()))
+    )
+    let store = HomeAssistantHomeEnergyStore(loader: loader)
+    let synchronization = Task {
+      await store.synchronize(with: .ready(credentials()))
+    }
+    defer { synchronization.cancel() }
+    await fulfillment(of: [source.started], timeout: 1)
+
+    for (limit, expected) in [("0.0", true), ("0.001", false), ("0", true), ("unavailable", false)]
+    {
+      let updated = expectation(description: "Grid export disabled: \(expected)")
+      let subscription = store.$snapshot
+        .filter { $0.gridPowerKilowatts == 0 && $0.isGridExportDisabled == expected }
+        .prefix(1)
+        .sink { _ in updated.fulfill() }
+      source.yield(.live(try gridStates(exportLimit: limit)))
+      await fulfillment(of: [updated], timeout: 1)
+      XCTAssertEqual(store.snapshot.isGridExportDisabled, expected)
+      XCTAssertEqual(store.snapshot.gridPowerKilowatts, 0)
+      withExtendedLifetime(subscription) {}
+    }
+    synchronization.cancel()
+    await synchronization.value
+  }
+
+  private func gridStates(exportLimit: String) throws -> [HomeAssistantState] {
+    try JSONDecoder().decode(
+      [HomeAssistantState].self,
+      from: Data(
+        """
+        [
+          {"entity_id":"sensor.sigen_plant_grid_active_power","state":"0","attributes":{}},
+          {"entity_id":"number.sigen_plant_grid_export_limitation","state":"\(exportLimit)","attributes":{}}
+        ]
+        """.utf8
+      )
+    )
+  }
+}
+
 private struct InitialBatteryHistoryLoader: HomeAssistantHomeEnergyLoading {
   let history: HomeEnergyBatteryHistory
 

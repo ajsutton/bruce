@@ -41,6 +41,7 @@ struct HomeEnergyCopy {
   var usageUnavailable: String { text(.usageUnavailable) }
   var grid: String { text(.grid) }
   var gridExport: String { text(.gridExport) }
+  var gridExportDisabled: String { text(.gridExportDisabled) }
   var gridImport: String { text(.gridImport) }
   var gridIdle: String { text(.gridIdle) }
   var generalPrice: String { text(.generalPrice) }
@@ -131,7 +132,7 @@ extension HomeEnergyCopy {
     case flowHistoryLoadFailed, flowHistoryUnavailable
     case flowHistoryTimeAxis, flowHistoryPowerAxis, flowHistorySeries
     case flowPVGeneration, flowHomeUsage, flowGrid, flowBattery
-    case usage, usageUnavailable, grid, gridExport, gridImport, gridIdle
+    case usage, usageUnavailable, grid, gridExport, gridImport, gridIdle, gridExportDisabled
     case generalPrice, generalPriceUnavailable, feedInPrice, feedInCharge
     case feedInPriceUnavailable
     case costLast24Hours, costLast24HoursAccessibility
@@ -219,6 +220,7 @@ extension HomeEnergyCopy {
         .localized("homeEnergy.usageUnavailable")
       case .grid: .localized("homeEnergy.grid")
       case .gridExport: .localized("homeEnergy.gridExport")
+      case .gridExportDisabled: .localized("homeEnergy.gridExportDisabled")
       case .gridImport: .localized("homeEnergy.gridImport")
       case .gridIdle: .localized("homeEnergy.gridIdle")
       case .generalPrice: .localized("homeEnergy.generalPrice")

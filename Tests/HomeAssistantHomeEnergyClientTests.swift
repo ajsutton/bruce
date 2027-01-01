@@ -28,6 +28,27 @@ final class HomeAssistantHomeEnergyClientTests: XCTestCase {
     XCTAssertEqual(fixture.apiLoader.requests.first?.url?.path, "/api/states")
   }
 
+  func testGridExportLimitOnlyDisablesExportAtExplicitZero() throws {
+    for (state, isDisabled) in [
+      ("0", true), ("0.0", true), ("0.001", false), ("12", false),
+      ("unknown", false), ("unavailable", false), ("NaN", false),
+    ] {
+      let states = try JSONDecoder().decode(
+        [HomeAssistantState].self,
+        from: Data(
+          """
+          [{"entity_id":"number.sigen_plant_grid_export_limitation","state":"\(state)","attributes":{}}]
+          """.utf8
+        )
+      )
+      let snapshot = HomeAssistantHomeEnergySnapshot(states: states)
+      XCTAssertEqual(snapshot.isGridExportDisabled, isDisabled, state)
+      XCTAssertFalse(snapshot.hasReadings, "An export limit alone is not an energy reading")
+      XCTAssertEqual(snapshot.replacingRollingTotals(nil).isGridExportDisabled, isDisabled, state)
+    }
+    XCTAssertFalse(HomeAssistantHomeEnergySnapshot(states: []).isGridExportDisabled)
+  }
+
   func testLoadingHomeEnergySnapshotLeavesInvalidReadingsUnavailable() async throws {
     let fixture = SessionFixture()
     let session = fixture.makeSession(

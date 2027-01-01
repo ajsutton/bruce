@@ -6603,6 +6603,22 @@
         }
       }
     },
+    "homeEnergy.gridExportDisabled" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grid export disabled"
+          }
+        },
+        "en-AU" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grid export’s been shut off"
+          }
+        }
+      }
+    },
     "homeEnergy.gridIdle" : {
       "localizations" : {
         "en" : {

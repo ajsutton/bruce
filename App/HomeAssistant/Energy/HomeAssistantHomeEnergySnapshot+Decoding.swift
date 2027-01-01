@@ -30,6 +30,7 @@ extension HomeAssistantHomeEnergySnapshot {
       $0 >= 0 ? $0 : nil
     }
     gridPowerKilowatts = value(Self.gridPowerEntityID)
+    gridExportLimitationKilowatts = value(Self.gridExportLimitationEntityID)
     generalPriceDollarsPerKilowattHour = value(
       Self.generalPriceEntityID
     )

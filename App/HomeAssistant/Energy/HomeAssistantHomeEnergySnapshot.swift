@@ -13,6 +13,7 @@ struct HomeAssistantHomeEnergySnapshot: Equatable, Sendable {
   static let batteryPowerEntityID = "sensor.sigen_plant_battery_power"
   static let homeConsumptionEntityID = "sensor.sigen_plant_consumed_power"
   static let gridPowerEntityID = "sensor.sigen_plant_grid_active_power"
+  static let gridExportLimitationEntityID = "number.sigen_plant_grid_export_limitation"
   static let generalPriceEntityID =
     "sensor.01krmdgkh60wyckeepvgtbbgv3_general_price"
   static let feedInPriceEntityID =
@@ -27,6 +28,7 @@ struct HomeAssistantHomeEnergySnapshot: Equatable, Sendable {
   let batteryPowerKilowatts: Double?
   let homeConsumptionKilowatts: Double?
   let gridPowerKilowatts: Double?
+  let gridExportLimitationKilowatts: Double?
   let generalPriceDollarsPerKilowattHour: Double?
   let feedInPriceDollarsPerKilowattHour: Double?
   let importCostLast24HoursDollars: Double?
@@ -42,6 +44,7 @@ struct HomeAssistantHomeEnergySnapshot: Equatable, Sendable {
     batteryPowerKilowatts: Double? = nil,
     homeConsumptionKilowatts: Double?,
     gridPowerKilowatts: Double?,
+    gridExportLimitationKilowatts: Double? = nil,
     generalPriceDollarsPerKilowattHour: Double?,
     feedInPriceDollarsPerKilowattHour: Double?,
     importCostLast24HoursDollars: Double? = nil,
@@ -56,6 +59,7 @@ struct HomeAssistantHomeEnergySnapshot: Equatable, Sendable {
     self.batteryPowerKilowatts = batteryPowerKilowatts
     self.homeConsumptionKilowatts = homeConsumptionKilowatts
     self.gridPowerKilowatts = gridPowerKilowatts
+    self.gridExportLimitationKilowatts = gridExportLimitationKilowatts
     self.generalPriceDollarsPerKilowattHour = generalPriceDollarsPerKilowattHour
     self.feedInPriceDollarsPerKilowattHour = feedInPriceDollarsPerKilowattHour
     self.importCostLast24HoursDollars = importCostLast24HoursDollars
@@ -78,6 +82,8 @@ struct HomeAssistantHomeEnergySnapshot: Equatable, Sendable {
     feedInEarningsLast24HoursDollars: nil
   )
 
+  var isGridExportDisabled: Bool { gridExportLimitationKilowatts == 0 }
+
   var hasReadings: Bool {
     pvPowerKilowatts != nil
       || batteryStateOfCharge != nil
@@ -97,6 +103,7 @@ struct HomeAssistantHomeEnergySnapshot: Equatable, Sendable {
       batteryPowerKilowatts != nil,
       homeConsumptionKilowatts != nil,
       gridPowerKilowatts != nil,
+      gridExportLimitationKilowatts != nil,
       generalPriceDollarsPerKilowattHour != nil,
       feedInPriceDollarsPerKilowattHour != nil,
       importCostLast24HoursDollars != nil,
@@ -107,6 +114,7 @@ struct HomeAssistantHomeEnergySnapshot: Equatable, Sendable {
       previous.batteryPowerKilowatts != nil,
       previous.homeConsumptionKilowatts != nil,
       previous.gridPowerKilowatts != nil,
+      previous.gridExportLimitationKilowatts != nil,
       previous.generalPriceDollarsPerKilowattHour != nil,
       previous.feedInPriceDollarsPerKilowattHour != nil,
       previous.importCostLast24HoursDollars != nil,
@@ -125,6 +133,7 @@ struct HomeAssistantHomeEnergySnapshot: Equatable, Sendable {
         == Self.quantize(other.homeConsumptionKilowatts, scale: 10)
       && Self.gridPresentation(gridPowerKilowatts)
         == Self.gridPresentation(other.gridPowerKilowatts)
+      && isGridExportDisabled == other.isGridExportDisabled
       && Self.pricePresentation(generalPriceDollarsPerKilowattHour)
         == Self.pricePresentation(other.generalPriceDollarsPerKilowattHour)
       && Self.feedInPresentation(feedInPriceDollarsPerKilowattHour)
@@ -148,6 +157,7 @@ struct HomeAssistantHomeEnergySnapshot: Equatable, Sendable {
       batteryPowerKilowatts: batteryPowerKilowatts,
       homeConsumptionKilowatts: homeConsumptionKilowatts,
       gridPowerKilowatts: gridPowerKilowatts,
+      gridExportLimitationKilowatts: gridExportLimitationKilowatts,
       generalPriceDollarsPerKilowattHour: generalPriceDollarsPerKilowattHour,
       feedInPriceDollarsPerKilowattHour: feedInPriceDollarsPerKilowattHour,
       importCostLast24HoursDollars: totals?.importCostDollars,

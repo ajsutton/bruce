@@ -117,7 +117,8 @@ struct HomeAssistantHomeEnergyCard: View {
       .consumption(kilowatts: store.snapshot.homeConsumptionKilowatts, mode: mode)
     )
     metric(
-      .grid(kilowatts: store.snapshot.gridPowerKilowatts, mode: mode)
+      .grid(kilowatts: store.snapshot.gridPowerKilowatts, mode: mode),
+      showsGridExportStatus: true
     )
     metric(
       .generalPrice(
@@ -150,9 +151,11 @@ struct HomeAssistantHomeEnergyCard: View {
   }
 
   private func metric(
-    _ presentation: HomeEnergyMetricPresentation
+    _ presentation: HomeEnergyMetricPresentation,
+    showsGridExportStatus: Bool = false
   ) -> some View {
-    HStack(spacing: presentation.supplementaryReading == nil ? 12 : 8) {
+    let exportDisabled = showsGridExportStatus && store.snapshot.isGridExportDisabled
+    return HStack(spacing: presentation.supplementaryReading == nil ? 12 : 8) {
       Image(systemName: presentation.icon)
         .font(.title3)
         .foregroundStyle(metricColor(presentation.color))
@@ -160,9 +163,15 @@ struct HomeAssistantHomeEnergyCard: View {
         .accessibilityHidden(true)
 
       VStack(alignment: .leading, spacing: 2) {
-        Text(presentation.title)
-          .font(.caption)
-          .foregroundStyle(secondaryForeground)
+        HStack(alignment: .top, spacing: 4) {
+          Text(presentation.title)
+            .font(.caption)
+            .foregroundStyle(secondaryForeground)
+          if showsGridExportStatus {
+            Spacer(minLength: 0)
+            gridExportStatusBadge(isDisabled: exportDisabled)
+          }
+        }
         metricValue(presentation)
         if let statusText = presentation.statusText {
           Text(statusText)
@@ -178,13 +187,17 @@ struct HomeAssistantHomeEnergyCard: View {
     .background(metricBackground, in: RoundedRectangle(cornerRadius: 14))
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(presentation.accessibilityLabel)
-    .accessibilityValue(accessibilityValue(for: presentation))
+    .accessibilityValue(accessibilityValue(for: presentation, exportDisabled: exportDisabled))
   }
 
   private func accessibilityValue(
-    for presentation: HomeEnergyMetricPresentation
+    for presentation: HomeEnergyMetricPresentation,
+    exportDisabled: Bool
   ) -> String {
-    let value = presentation.accessibilityValue
+    let value =
+      exportDisabled
+      ? "\(presentation.accessibilityValue), \(copy.gridExportDisabled)"
+      : presentation.accessibilityValue
     if presentation.isUpdating {
       return presentation.value == copy.updating
         ? copy.updating
@@ -248,6 +261,26 @@ struct HomeAssistantHomeEnergyCard: View {
 }
 
 extension HomeAssistantHomeEnergyCard {
+  fileprivate func gridExportStatusBadge(isDisabled: Bool) -> some View {
+    HStack(spacing: 2) {
+      Image(systemName: "arrow.up.right")
+      Image(systemName: "xmark")
+    }
+    .font(.caption.weight(.semibold))
+    .foregroundStyle(gridExportStatusColor)
+    .help(store.isLive ? copy.gridExportDisabled : copy.lastKnown(copy.gridExportDisabled))
+    .opacity(isDisabled ? 1 : 0)
+    .allowsHitTesting(isDisabled)
+    .accessibilityHidden(true)
+  }
+
+  fileprivate var gridExportStatusColor: AnyShapeStyle {
+    guard store.isLive else { return secondaryForeground }
+    return colorScheme == .dark || mode.isFullBruce
+      ? AnyShapeStyle(Color.orange)
+      : AnyShapeStyle(Color(red: 0.65, green: 0.30, blue: 0.05))
+  }
+
   @ViewBuilder
   fileprivate func metricValue(_ presentation: HomeEnergyMetricPresentation) -> some View {
     let primaryValue = Text(presentation.value)

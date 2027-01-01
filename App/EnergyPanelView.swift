@@ -159,6 +159,7 @@ private struct PreviewHomeEnergyLoader: HomeAssistantHomeEnergyLoading {
     batteryPowerKilowatts: 0.7,
     homeConsumptionKilowatts: 4.6,
     gridPowerKilowatts: 3.9,
+    gridExportLimitationKilowatts: 0,
     generalPriceDollarsPerKilowattHour: 0.584,
     feedInPriceDollarsPerKilowattHour: -0.051,
     importCostLast24HoursDollars: 4.83,
