@@ -32,17 +32,11 @@ final class RollingEnergyStreamSchedulingTests: XCTestCase {
     )
     await fulfillment(of: [source.started], timeout: 1)
     source.yield(.live(try states()))
-    await fulfillment(
-      of: [probe.received(at: 1), delay.started(at: 0)],
-      timeout: 1
-    )
+    await completeRequest(at: 0, loader: loader, probe: probe, delay: delay)
 
     clock.advance(by: 10)
     delay.finish(0)
-    await fulfillment(
-      of: [probe.received(at: 3), delay.started(at: 1)],
-      timeout: 1
-    )
+    await completeRequest(at: 1, loader: loader, probe: probe, delay: delay)
     let refreshed = try liveSnapshot(probe.value(at: 3))
 
     XCTAssertEqual(loader.requestCount, 2)
@@ -74,19 +68,13 @@ final class RollingEnergyStreamSchedulingTests: XCTestCase {
     )
     await fulfillment(of: [source.started], timeout: 1)
     source.yield(.live(try states()))
-    await fulfillment(
-      of: [probe.received(at: 1), delay.started(at: 0)],
-      timeout: 1
-    )
+    await completeRequest(at: 0, loader: loader, probe: probe, delay: delay)
     let failed = try liveSnapshot(probe.value(at: 1))
     XCTAssertEqual(failed.importCostLast24HoursStatus, .failed)
 
     clock.advanceToRetry()
     delay.finish(0)
-    await fulfillment(
-      of: [probe.received(at: 3), delay.started(at: 1)],
-      timeout: 1
-    )
+    await completeRequest(at: 1, loader: loader, probe: probe, delay: delay)
     let recovered = try liveSnapshot(probe.value(at: 3))
 
     XCTAssertEqual(loader.requestCount, 2)
@@ -127,25 +115,33 @@ final class RollingEnergyStreamSchedulingTests: XCTestCase {
     )
     await fulfillment(of: [source.started], timeout: 1)
     source.yield(.live(try states()))
-    await fulfillment(
-      of: [probe.received(at: 1), delay.started(at: 0)],
-      timeout: 1
-    )
+    await completeRequest(at: 0, loader: loader, probe: probe, delay: delay)
     let partial = try liveSnapshot(probe.value(at: 1))
     assertInitialPartialTotals(partial)
 
     clock.advanceToRetry()
     delay.finish(0)
-    await fulfillment(
-      of: [probe.received(at: 3), delay.started(at: 1)],
-      timeout: 1
-    )
+    await completeRequest(at: 1, loader: loader, probe: probe, delay: delay)
     let complete = try liveSnapshot(probe.value(at: 3))
 
     XCTAssertEqual(loader.requestCount, 2)
     assertComplementaryPartialTotals(complete)
     assertSecondPartialRetryDeadline(clock.deadline(at: 1), startingAt: timestamp)
     await probe.cancel()
+  }
+
+  private func completeRequest(
+    at index: Int,
+    loader: SequencedSchedulingRollingTotalsLoader,
+    probe: AsyncThrowingStreamTestProbe<HomeAssistantLiveUpdate<HomeAssistantHomeEnergySnapshot>>,
+    delay: ControlledHomeEnergyDelay
+  ) async {
+    await fulfillment(of: [loader.started(at: index), probe.received(at: index * 2)], timeout: 5)
+    loader.complete(at: index)
+    await fulfillment(
+      of: [probe.received(at: index * 2 + 1), delay.started(at: index)],
+      timeout: 5
+    )
   }
 
   private func makeStream(
@@ -226,23 +222,14 @@ extension RollingEnergyStreamSchedulingTests {
     let (source, probe) = makeStream(loader: loader, clock: clock, delay: delay)
     await fulfillment(of: [source.started], timeout: 1)
     source.yield(.live(try states()))
-    await fulfillment(
-      of: [probe.received(at: 1), delay.started(at: 0)],
-      timeout: 1
-    )
+    await completeRequest(at: 0, loader: loader, probe: probe, delay: delay)
 
     clock.advanceToRetry()
     delay.finish(0)
-    await fulfillment(
-      of: [probe.received(at: 3), delay.started(at: 1)],
-      timeout: 1
-    )
+    await completeRequest(at: 1, loader: loader, probe: probe, delay: delay)
     clock.advanceToRetry()
     delay.finish(1)
-    await fulfillment(
-      of: [probe.received(at: 5), delay.started(at: 2)],
-      timeout: 1
-    )
+    await completeRequest(at: 2, loader: loader, probe: probe, delay: delay)
 
     XCTAssertEqual(loader.requestCount, 3)
     XCTAssertEqual(
@@ -279,17 +266,11 @@ extension RollingEnergyStreamSchedulingTests {
     let (source, probe) = makeStream(loader: loader, clock: clock, delay: delay)
     await fulfillment(of: [source.started], timeout: 1)
     source.yield(.live(try states()))
-    await fulfillment(
-      of: [probe.received(at: 1), delay.started(at: 0)],
-      timeout: 1
-    )
+    await completeRequest(at: 0, loader: loader, probe: probe, delay: delay)
 
     clock.advance(by: 10)
     delay.finish(0)
-    await fulfillment(
-      of: [probe.received(at: 3), delay.started(at: 1)],
-      timeout: 1
-    )
+    await completeRequest(at: 1, loader: loader, probe: probe, delay: delay)
 
     XCTAssertEqual(loader.requestCount, 2)
     XCTAssertEqual(
@@ -343,21 +324,33 @@ private final class SequencedSchedulingRollingTotalsLoader:
   HomeAssistantRollingEnergyTotalsLoading, @unchecked Sendable
 {
   private let lock = NSLock()
-  private var results: [Result<HomeAssistantRollingEnergyTotals, any Error>]
+  private let results: [Result<HomeAssistantRollingEnergyTotals, any Error>]
+  private let responseDelay: ControlledHomeEnergyDelay
   private var storedRequestCount = 0
 
   init(results: [Result<HomeAssistantRollingEnergyTotals, any Error>]) {
     self.results = results
+    responseDelay = ControlledHomeEnergyDelay(delayCount: results.count)
   }
 
   var requestCount: Int {
     lock.withLock { storedRequestCount }
   }
 
+  func started(at index: Int) -> XCTestExpectation {
+    responseDelay.started(at: index)
+  }
+
+  func complete(at index: Int) {
+    responseDelay.finish(index)
+  }
+
   func loadRollingEnergyTotals() async throws -> HomeAssistantRollingEnergyTotals {
-    try lock.withLock {
-      storedRequestCount += 1
-      return try results.removeFirst().get()
+    let index = lock.withLock {
+      defer { storedRequestCount += 1 }
+      return storedRequestCount
     }
+    try await responseDelay.sleep(.zero)
+    return try results[index].get()
   }
 }
